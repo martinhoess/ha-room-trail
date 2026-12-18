@@ -15,5 +15,4 @@
 
 ## Offen für die HA-Hülle
 
-- Hängende Melder (länger als 30 min an) halten den aktuellen Raum belegt; die Nachrechnung verwirft sie, die Engine noch nicht.
 - Ein Geister-Melder, der während der Abwesenheit angeht und beim Heimkommen noch an ist, setzt den ersten Raum.

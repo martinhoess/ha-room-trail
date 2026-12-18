@@ -234,3 +234,19 @@ def test_forget_unavailable_sensor():
     eng.motion("kitchen", "pir", True, 500)
     eng.activity("living", 530, "door")
     assert eng.room == "living"
+
+
+def test_stuck_sensor_stops_holding_the_room():
+    eng = engine_in("office")
+    eng.motion("office", "radar", True, 0)  # never goes off again
+    eng.motion("kitchen", "pir", True, 2000)
+    eng.activity("living", 2030, "door")
+    assert eng.room == "living"  # the radar has been on for over 30 min, so the office counts as quiet
+
+
+def test_short_visit_to_bedroom_and_back():
+    eng = engine_in("office")
+    eng.motion("hall", "pir", True, 100)
+    eng.motion("bedroom", "pir", True, 105)
+    eng.motion("office", "radar", True, 200)  # back after 95 s, hall and bedroom pir both still on
+    assert eng.room == "office" and eng.via == ("hall",)

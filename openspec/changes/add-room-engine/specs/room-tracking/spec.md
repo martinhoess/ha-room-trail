@@ -4,7 +4,23 @@
 
 Die Engine SHALL eine Aktivität (Bewegung oder Türwechsel) in Raum X sofort als neuen Raum übernehmen, wenn X der
 aktuelle Raum ist, an ihn grenzt oder über Räume erreichbar ist, deren Aktivität innerhalb von `trail_window`
-(Standard 120 s) und nach dem Betreten des aktuellen Raums begann. Jede steigende Flanke jedes Melders zählt.
+(Standard 120 s) und nach dem Betreten des aktuellen Raums begann, oder deren Melder noch an ist. Jede steigende
+Flanke jedes Melders zählt. In den ersten `trailing_block` (Standard 45 s) nach einem Wechsel SHALL NOT der zuletzt
+verlassene Raum über einen Melder erreichbar sein, der nur noch vom Hinweg an ist. Ein Melder, der länger als
+`stuck_after` (Standard 30 min) an ist, SHALL NOT einen Raum belegt halten.
+
+#### Scenario: Kurzer Abstecher ins Schlafzimmer
+
+- **WHEN** der Raum über Flur → Schlafzimmer gewechselt hat, beide Melder noch an sind und 95 s später der Büro-Radar
+  anschlägt
+- **THEN** ist der Raum Büro
+- Beleg: `tests/test_engine.py::test_short_visit_to_bedroom_and_back`
+
+#### Scenario: Hängender Melder
+
+- **WHEN** der Büro-Radar seit über 30 min an ist und Küche und Wohnzimmer nacheinander anschlagen
+- **THEN** ist der Raum Wohnzimmer
+- Beleg: `tests/test_engine.py::test_stuck_sensor_stops_holding_the_room`
 
 #### Scenario: Vom Büro über den Flur ins Wohnzimmer
 

@@ -14,7 +14,10 @@ für Home Assistant fehlen noch.
 ## Regeln
 
 - **Betreten:** Bewegung oder Türwechsel in einem Nachbarraum übernimmt den Raum sofort. Ein entfernter Raum
-  zählt, wenn die Räume dazwischen seit dem Betreten des aktuellen Raums und in den letzten 120 s Bewegung hatten.
+  zählt, wenn die Räume dazwischen seit dem Betreten des aktuellen Raums und in den letzten 120 s Bewegung hatten
+  oder ihr Melder noch an ist. Ausnahme: In den ersten 45 s nach einem Wechsel zählt der Raum, aus dem man kam,
+  nicht über einen Melder, der nur noch vom Hinweg an ist. So holt ein nachlaufender Radar niemanden zurück.
+- **Hängende Melder:** Ein Melder, der länger als 30 min an ist, hält seinen Raum nicht mehr belegt.
 - **Kandidat:** Bewegung in einem nicht erreichbaren Raum wird zum Kandidaten. Er gilt erst, wenn binnen 180 s ein
   zweiter, unabhängiger Hinweis kommt: ein anderer Melder dort, Bewegung nebenan oder das Telefon-Signal des
   Raums. Der aktuelle Raum muss dabei still sein, und sein Telefon-Signal muss aus sein. Derselbe Melder zweimal
@@ -34,11 +37,11 @@ verglichen mit den Phasen, in denen ein BLE-Raumsensor mindestens 10 min denselb
 
 | | Anteil |
 |---|---|
-| gleicher Raum | 92,4 % |
+| gleicher Raum | 92,3 % |
 | Durchgangs- oder Nebenraum | 6,3 % |
-| anderer Hauptraum | 1,3 % |
+| anderer Hauptraum | 1,4 % |
 
-Direkte Wechsel zwischen zwei Haupträumen ohne Zwischenraum: 3 in 28 Tagen (zwei über einen noch belegten Flur, einer als bestätigter Kandidat). Der BLE-Sensor selbst sprang im selben
+Direkte Wechsel zwischen zwei Haupträumen ohne Zwischenraum: 7 in 28 Tagen, fast alle über einen noch belegten Flur. Der BLE-Sensor selbst sprang im selben
 Zeitraum über 1800-mal kurz durch eine Wand.
 
 ## Tests

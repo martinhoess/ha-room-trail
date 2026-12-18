@@ -31,6 +31,8 @@ class Settings:
     pending_window: float = 180.0
     phone_return: float = 60.0
     away_delay: float = 120.0
+    trailing_block: float = 45.0  # the room just left may echo for this long (radar fading time)
+    stuck_after: float = 1800.0  # a motion sensor on for longer than this no longer keeps a room busy
 
 
 @dataclass
@@ -54,6 +56,7 @@ class RoomEngine:
     reason: str | None = None
     via: tuple[str, ...] = ()
     candidate: Candidate | None = None
+    previous: str | None = None
 
     def __post_init__(self) -> None:
         graph: dict[str, set[str]] = {}
@@ -67,7 +70,7 @@ class RoomEngine:
         self.neighbors = graph
         self._last_active: dict[str, float] = {}
         self._last_start: dict[str, float] = {}  # last rising edge, the only thing that counts as a step
-        self._motion_on: dict[str, set[str]] = {}
+        self._motion_on: dict[str, dict[str, float]] = {}  # room -> sensor -> on since
         self._phone_on: dict[str, set[str]] = {}
         self._phone_start: dict[str, float] = {}
         self._home = True
@@ -78,21 +81,21 @@ class RoomEngine:
     def motion(self, room: str, sensor: str, on: bool, now: float) -> None:
         """A motion/occupancy sensor of a room changed. Each rising edge is activity, the on state keeps
         the room busy."""
-        sensors = self._motion_on.setdefault(room, set())
+        sensors = self._motion_on.setdefault(room, {})
         if on:
             # every sensor's rising edge is a step, even if another sensor of the room is still on
             if sensor not in sensors:
-                sensors.add(sensor)
+                sensors[sensor] = now
                 self.activity(room, now, sensor)
-        else:
-            sensors.discard(sensor)
+        elif sensors.pop(sensor, None) is not None:
             self._last_active[room] = now
 
     def forget(self, sensor: str) -> None:
         """A sensor became unavailable or unknown: drop it without counting anything."""
-        for sets in (self._motion_on, self._phone_on):
-            for sensors in sets.values():
-                sensors.discard(sensor)
+        for motion in self._motion_on.values():
+            motion.pop(sensor, None)
+        for phones in self._phone_on.values():
+            phones.discard(sensor)
 
     def activity(self, room: str, now: float, source: str = "") -> None:
         """Something happened in a room (motion started, a door moved). source names the sensor."""
@@ -150,7 +153,7 @@ class RoomEngine:
             self._away_since = None
             if self.room is None:
                 # sensors that went on while still "not home" (late arrival detection) count now
-                busy = [r for r, sensors in self._motion_on.items() if sensors]
+                busy = [r for r in self._motion_on if self._busy(r, now)]
                 if busy:
                     room = max(busy, key=lambda r: self._last_start.get(r, float("-inf")))
                     self._set(room, now, REASON_FIRST)
@@ -167,7 +170,7 @@ class RoomEngine:
             return
         if self.room is None or self._phone_on.get(self.room):
             return
-        if now - self._quiet_since(self.room) < self.settings.phone_return:
+        if now - self._quiet_since(self.room, now) < self.settings.phone_return:
             return
         near = [r for r in self.neighbors.get(self.room, ()) if self._phone_on.get(r)]
         if near:  # several neighbours hear the phone: the one that heard it last wins
@@ -179,9 +182,9 @@ class RoomEngine:
         """Rooms walked through from the current room to target, or None if it is out of reach.
 
         A stepping stone needs activity that started within trail_window and after the current room was
-        entered: the way in is not the way out (a radar that fires again after leaving stays behind).
-        A stone that is still on counts too once the current room has no sensor on any more (a quick
-        return through a hall whose sensor never went off)."""
+        entered, or a sensor that is still on (a quick return through a hall whose sensor never went off).
+        One exception: going back to the room just left within trailing_block over a stone that is only
+        still on from the way in. That is a radar echoing behind us, not a person."""
         assert self.room is not None
         start = self.room
         if target in self.neighbors.get(start, ()):
@@ -189,7 +192,7 @@ class RoomEngine:
         cutoff = now - self.settings.trail_window
         if self.since is not None:
             cutoff = max(cutoff, self.since + 1e-6)
-        current_quiet = not self._motion_on.get(start)
+        echo = target == self.previous and self.since is not None and now - self.since < self.settings.trailing_block
         parent: dict[str, str | None] = {start: None}
         queue = deque([start])
         while queue:
@@ -203,7 +206,7 @@ class RoomEngine:
                         node = parent[node]
                     return tuple(reversed(steps))
                 stepped = self._last_start.get(nxt, float("-inf")) >= cutoff
-                still_on = current_quiet and bool(self._motion_on.get(nxt))
+                still_on = not echo and self._busy(nxt, now)
                 if nxt not in parent and (stepped or still_on):
                     parent[nxt] = here
                     queue.append(nxt)
@@ -222,7 +225,7 @@ class RoomEngine:
         elif room not in self.neighbors.get(cand.room, ()):
             return False
         current = self.room or ""
-        if self._phone_on.get(current) or self._motion_on.get(current):
+        if self._phone_on.get(current) or self._busy(current, now):
             return False
         # quiet = no new rising edge since the candidate; a sensor merely timing out is not activity
         return self._last_start.get(current, float("-inf")) <= cand.since
@@ -238,21 +241,24 @@ class RoomEngine:
             and now - self._away_since >= self.settings.away_delay
         )
 
-    def _active_at(self, room: str) -> float:
-        """Last time the room was busy; a sensor still on counts as busy now."""
-        if self._motion_on.get(room):
-            return float("inf")
-        return self._last_active.get(room, float("-inf"))
+    def _busy(self, room: str, now: float) -> bool:
+        """A motion sensor of the room is on, and not for so long that it must be stuck."""
+        limit = self.settings.stuck_after
+        return any(now - since < limit for since in self._motion_on.get(room, {}).values())
 
-    def _quiet_since(self, room: str | None) -> float:
+    def _quiet_since(self, room: str | None, now: float) -> float:
+        """Last time the room was busy (now if it still is), but not before it was entered."""
         if room is None:
             return float("-inf")
-        return max(self._active_at(room), self.since if self.since is not None else float("-inf"))
+        busy = now if self._busy(room, now) else self._last_active.get(room, float("-inf"))
+        return max(busy, self.since if self.since is not None else float("-inf"))
 
     def _clear_for_away(self, now: float) -> None:
         if self.room is not None:
             self._set(None, now, REASON_AWAY)
 
     def _set(self, room: str | None, now: float, reason: str, via: tuple[str, ...] = ()) -> None:
+        if room != self.room:
+            self.previous = self.room
         self.room, self.since, self.reason, self.via = room, now, reason, via
         self.candidate = None
