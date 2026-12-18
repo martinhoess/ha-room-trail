@@ -90,17 +90,11 @@ class RoomTracker:
         person = self.hass.states.get(self.person)
         if person is not None and person.state not in GONE:
             self.engine.home(person.state == STATE_HOME, now)
-        # Sensors already on go in oldest first, dated back by how long they are on: the latest one wins the room
-        # and the stuck timer keeps running over a restart.
+        # Sensors already on go in oldest first, dated back by how long they are on, so the latest one wins the room.
         on = [s for e in self._kind if (s := self.hass.states.get(e)) is not None and s.state == STATE_ON]
         utc = dt_util.utcnow()
         for state in sorted(on, key=lambda s: s.last_changed):
-            kind, area = self._kind[state.entity_id]
-            at = now - max(0.0, (utc - state.last_changed).total_seconds())
-            if kind == CONF_MOTION:
-                self.engine.motion(area, state.entity_id, True, at)
-            elif kind == CONF_PHONES:
-                self.engine.phone(area, state.entity_id, True, at)
+            self._resume(state.entity_id, now - max(0.0, (utc - state.last_changed).total_seconds()), now)
         watched = [*self._kind, self.person]
         if self.phone_tracker:
             watched.append(self.phone_tracker)
@@ -152,7 +146,8 @@ class RoomTracker:
         if new is None or new.state in GONE:
             self.engine.forget(entity_id)
         elif old is None or old.state in GONE:
-            pass  # coming back is no edge; the sensor counts again from its next real change
+            if new.state == STATE_ON:
+                self._resume(entity_id, now, now)
         elif kind == CONF_MOTION:
             self.engine.motion(area, entity_id, new.state == STATE_ON, now)
         elif kind == CONF_PHONES:
@@ -160,6 +155,21 @@ class RoomTracker:
         elif old.state != new.state:
             self.engine.activity(area, now, entity_id)  # a door moved
         self._publish()
+
+    def _resume(self, entity_id: str, since: float, now: float) -> None:
+        """A sensor turns up on without a real edge (at start, back from unavailable). While there is no room yet it
+        may set the first one, unless it is on so long that it looks stuck; otherwise it only counts as on."""
+        kind, area = self._kind[entity_id]
+        if kind == CONF_DOORS:
+            return
+        phone = kind == CONF_PHONES
+        if self.engine.room is None and now - since < self.engine.settings.stuck_after:
+            if phone:
+                self.engine.phone(area, entity_id, True, since)
+            else:
+                self.engine.motion(area, entity_id, True, since)
+        else:
+            self.engine.seen_on(area, entity_id, since, phone)
 
     def _on_bt(self, state: State | None, now: float) -> None:
         """The room whose scanner hears the phone best gets the phone signal, the one before loses it."""

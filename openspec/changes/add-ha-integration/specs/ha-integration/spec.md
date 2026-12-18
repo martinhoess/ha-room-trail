@@ -22,8 +22,22 @@ der Kern beginnt ohne Raum.
 
 ### Requirement: Zustände in den Kern
 Melder und Telefon-Knoten gehen mit jedem echten Wechsel an oder aus in den Kern. `unavailable` und `unknown`
-vergessen den Melder. Ein Türkontakt zählt bei jedem Wechsel zwischen zwei gültigen Zuständen als Bewegung, die
-Rückkehr aus `unavailable` nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Takt des Kerns.
+vergessen den Melder. Taucht ein Melder ohne echten Wechsel mit `on` auf (beim Start, nach `unavailable`), zählt er
+nur als „an“ und ist kein Schritt. Ausnahme: Gibt es noch keinen Raum und ist er kürzer als 30 min an, darf er den
+ersten Raum setzen; beim Start gehen die eingeschalteten Melder nach Alter sortiert ein, der neueste gewinnt. Ein
+Türkontakt zählt bei jedem Wechsel zwischen zwei gültigen Zuständen als Bewegung, die Rückkehr aus `unavailable`
+nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Takt des Kerns.
+
+#### Scenario: Melder kommt nach dem Start mit on, hängender Melder beim Start
+- **WHEN** nach dem Einrichten der Büro-Radar von `unavailable` auf `on` geht; oder beim Start der Büro-Radar seit
+  2 h an ist und der Küchen-Melder frisch
+- **THEN** wird das Büro der erste Raum; im zweiten Fall die Küche
+- Beleg: `tests/test_init.py::test_sensor_turning_up_on_after_setup`, `test_stuck_at_start_does_not_take_the_room`
+
+#### Scenario: Rückkehr aus unavailable mit Raum
+- **WHEN** die Person im Flur ist und der Büro-Radar von `unavailable` mit `on` zurückkommt
+- **THEN** bleibt der Raum Flur; erst der nächste echte Wechsel zählt
+- Beleg: `tests/test_init.py::test_back_from_unavailable_is_no_step`
 
 #### Scenario: Weg über den Flur
 - **WHEN** der Büro-Melder angeht, dann der Flur, dann die Wohnzimmertür
@@ -59,7 +73,8 @@ Eintrag fest, der Tracker lässt sich nachträglich ändern.
 
 ### Requirement: Hängende Melder als Reparatur-Hinweis
 Meldet der Kern einen hängenden Melder, legt die Hülle einen Reparatur-Hinweis je Melder an und nennt ihn im
-Attribut `stuck_sensors`. Geht der Melder aus, verschwindet der Hinweis.
+Attribut `stuck_sensors`. Geht der Melder aus, verschwindet der Hinweis. Ohne Raum (weg oder noch unbekannt) meldet
+der Kern nichts, weil dann ein Haustier oder Besuch der Grund sein kann.
 
 #### Scenario: Radar bleibt nach dem Gehen an
 - **WHEN** der Büro-Radar 30 min an ist, während die Person im Wohnzimmer ist, und später ausgeht

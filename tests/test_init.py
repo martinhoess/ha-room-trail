@@ -2,7 +2,11 @@
 
 from __future__ import annotations
 
+from datetime import timedelta
+
+from freezegun import freeze_time
 from homeassistant.core import HomeAssistant
+from homeassistant.util import dt as dt_util
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
@@ -157,3 +161,25 @@ async def test_back_from_unavailable_is_no_step(hass: HomeAssistant, entry: Mock
     await _set(hass, clock, "binary_sensor.office_radar", "off", 1040)
     await _set(hass, clock, "binary_sensor.office_radar", "on", 1050)  # a real edge counts again
     assert hass.states.get(ROOM).state == "office"
+
+
+async def test_sensor_turning_up_on_after_setup(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    """After a restart the integrations load later: the first on (from unavailable) still sets the first room."""
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.office_radar", "unavailable", 1001)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1002)
+    assert hass.states.get(ROOM).state == "office"
+
+
+async def test_stuck_at_start_does_not_take_the_room(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    hass.states.async_set(PERSON, "home")
+    for e in ("hall_pir", "office_phone", "living_phone"):
+        hass.states.async_set(f"binary_sensor.{e}", "off")
+    hass.states.async_set("binary_sensor.living_door", "off")
+    old = dt_util.utcnow() - timedelta(hours=2)
+    with freeze_time(old):
+        hass.states.async_set("binary_sensor.office_radar", "on")  # on for 2 h: stuck
+    hass.states.async_set("binary_sensor.kitchen_pir", "on")  # fresh
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+    assert hass.states.get(ROOM).state == "kitchen"

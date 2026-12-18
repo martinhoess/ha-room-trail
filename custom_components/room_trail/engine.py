@@ -90,6 +90,14 @@ class RoomEngine:
         elif sensors.pop(sensor, None) is not None:
             self._last_active[room] = now
 
+    def seen_on(self, room: str, sensor: str, since: float, phone: bool = False) -> None:
+        """A sensor is on without a fresh edge (back from unavailable, on since long before a start): it keeps
+        its room busy or shows the phone there, but it is no step."""
+        if phone:
+            self._phone_on.setdefault(room, set()).add(sensor)
+        else:
+            self._motion_on.setdefault(room, {}).setdefault(sensor, since)
+
     def forget(self, sensor: str) -> None:
         """A sensor became unavailable or unknown: drop it without counting anything."""
         for motion in self._motion_on.values():
