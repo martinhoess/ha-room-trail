@@ -9,7 +9,7 @@ Diese Datei sagt Prüf-Agents, was in diesem Repo gilt. Was hier nicht steht, wi
 uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt python -m pytest -q -p no:cacheprovider
 ```
 
-- Stand 2026-12-18: 44 grün (28 Kern, 16 HA-Hülle mit `pytest-homeassistant` 2026.12.2).
+- Stand 2026-12-18: 45 grün (28 Kern, 17 HA-Hülle mit `pytest-homeassistant` 2026.12.2).
 - `hassfest` lokal (Beleg 2026-12-18: „Invalid integrations: 0“), Core-Skripte im Tag der Testversion, **ohne** den
   Ordner `homeassistant` der Core-Kopie (sonst verdeckt er das installierte Paket):
 

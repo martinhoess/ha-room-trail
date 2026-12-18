@@ -98,8 +98,9 @@ class RoomTracker:
             for e in self._kind
             if self._kind[e][0] != CONF_DOORS and (s := self.hass.states.get(e)) is not None and s.state == STATE_ON
         }
-        fresh = [e for e, since in on.items() if now - since < self.engine.settings.stuck_after]
-        first = max(fresh or on, key=on.__getitem__, default=None)
+        motion = [e for e in on if self._kind[e][0] == CONF_MOTION]  # a phone signal never sets a room
+        fresh = [e for e in motion if now - on[e] < self.engine.settings.stuck_after]
+        first = max(fresh or motion, key=on.__getitem__, default=None)
         for entity_id, since in on.items():
             if entity_id != first:
                 kind, area = self._kind[entity_id]

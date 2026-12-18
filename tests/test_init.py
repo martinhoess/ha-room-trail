@@ -207,3 +207,8 @@ async def test_long_on_radar_alone_at_start_is_presence(
 ) -> None:
     await _seed(hass, entry, {"office_radar": timedelta(hours=1)})  # reload while sitting at the desk
     assert hass.states.get(ROOM).state == "office"
+
+
+async def test_phone_newer_than_radar_at_start(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _seed(hass, entry, {"office_radar": timedelta(minutes=5), "office_phone": timedelta(seconds=10)})
+    assert hass.states.get(ROOM).state == "office"

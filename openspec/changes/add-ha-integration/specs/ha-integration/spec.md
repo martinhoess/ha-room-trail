@@ -38,7 +38,8 @@ nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Ta
 #### Scenario: Zwei frische Melder, ein alter allein
 - **WHEN** beim Start der Büro-Radar seit 10 min und der Flur-Melder seit 5 s an ist; oder nur der Büro-Radar seit 1 h
 - **THEN** ist der erste Raum der Flur; im zweiten Fall das Büro
-- Beleg: `tests/test_init.py::test_newest_sensor_at_start_wins`, `test_long_on_radar_alone_at_start_is_presence`
+- Beleg: `tests/test_init.py::test_newest_sensor_at_start_wins`, `test_long_on_radar_alone_at_start_is_presence`,
+  `test_phone_newer_than_radar_at_start` (ein Telefon-Knoten setzt nie den ersten Raum)
 
 #### Scenario: Rückkehr aus unavailable mit Raum
 - **WHEN** die Person im Flur ist und der Büro-Radar von `unavailable` mit `on` zurückkommt
