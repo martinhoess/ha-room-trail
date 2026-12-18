@@ -7,6 +7,7 @@ from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta
 
+from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.const import STATE_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers import area_registry as ar
@@ -162,7 +163,12 @@ class RoomTracker:
         elif old is None or old.state in GONE:
             if new.state != STATE_ON:
                 pass
-            elif kind == CONF_MOTION and old is not None and dt_util.utcnow() - old.last_changed > ASLEEP:
+            elif (
+                kind == CONF_MOTION
+                and old is not None
+                and new.attributes.get("device_class") == BinarySensorDeviceClass.MOTION  # PIRs sleep, radars do not
+                and dt_util.utcnow() - old.last_changed > ASLEEP
+            ):
                 self.engine.motion(area, entity_id, True, now)  # a sleeping sensor woke up by motion
             else:
                 self._resume(entity_id, now)  # restart or a short dropout: no step

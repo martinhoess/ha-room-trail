@@ -241,6 +241,22 @@ async def test_sleeping_sensor_wakes_with_motion(hass: HomeAssistant, entry: Moc
     await _set(hass, clock, "binary_sensor.office_radar", "off", 1010)
     with freeze_time(dt_util.utcnow() - timedelta(minutes=10)):
         hass.states.async_set("binary_sensor.hall_pir", "unavailable")
-    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1600)
+    clock.now = 1600
+    hass.states.async_set("binary_sensor.hall_pir", "on", {"device_class": "motion"})
+    await hass.async_block_till_done()
     state = hass.states.get(ROOM)
     assert (state.state, state.attributes["reason"]) == ("hall", "path")
+
+
+async def test_radar_back_after_long_outage_is_no_step(
+    hass: HomeAssistant, entry: MockConfigEntry, clock: Clock
+) -> None:
+    """A radar (occupancy) does not sleep: back with on after a long outage only counts as on."""
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1001)
+    with freeze_time(dt_util.utcnow() - timedelta(minutes=10)):
+        hass.states.async_set("binary_sensor.office_radar", "unavailable")
+    clock.now = 1600
+    hass.states.async_set("binary_sensor.office_radar", "on", {"device_class": "occupancy"})
+    await hass.async_block_till_done()
+    assert hass.states.get(ROOM).state == "hall"

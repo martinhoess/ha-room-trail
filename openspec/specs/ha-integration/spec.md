@@ -32,9 +32,10 @@ vergessen den Melder. Taucht ein Melder ohne echten Wechsel mit `on` auf (beim S
 nur als „an“ und ist kein Schritt. Ausnahme: Gibt es noch keinen Raum, setzt er den ersten. Beim Start setzt ihn der
 neueste eingeschaltete Melder, der kürzer als 30 min an ist; sind alle älter, der neueste überhaupt (Radar am
 Schreibtisch bei einem Neuladen). Nach einem echten Neustart von Home Assistant kennt Room Trail das Alter der Melder nicht; dann
-setzt der erste, der sich mit `on` zurückmeldet, den ersten Raum. Ausnahme Batterie-Melder: War ein Bewegungsmelder
-länger als 5 min `unavailable` und meldet sich mit `on`, ist das Bewegung und zählt als Schritt; solche Melder senden nur
-bei Bewegung und gelten dazwischen als nicht verfügbar. Ein
+setzt der erste, der sich mit `on` zurückmeldet, den ersten Raum. Ausnahme Batterie-Melder: War ein Melder der Klasse
+`motion` länger als 5 min `unavailable` oder `unknown` und meldet sich mit `on`, ist das Bewegung und zählt als Schritt;
+solche PIRs senden nur bei Bewegung und gelten dazwischen als nicht verfügbar. Radar- und Präsenzmelder (`occupancy`,
+`presence`) schlafen nicht und bleiben bei der Regel oben. Ein
 Türkontakt zählt bei jedem Wechsel zwischen zwei gültigen Zuständen als Bewegung, die Rückkehr aus `unavailable`
 nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Takt des Kerns.
 
@@ -47,7 +48,7 @@ nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Ta
 #### Scenario: Schlafender Batterie-Melder wacht mit Bewegung auf
 - **WHEN** die Person im Büro ist und der Flur-Melder nach 10 min `unavailable` mit `on` zurückkommt
 - **THEN** wechselt der Raum über den Weg in den Flur
-- Beleg: `tests/test_init.py::test_sleeping_sensor_wakes_with_motion`
+- Beleg: `tests/test_init.py::test_sleeping_sensor_wakes_with_motion`, `test_radar_back_after_long_outage_is_no_step`
 
 #### Scenario: Zwei frische Melder, ein alter allein
 - **WHEN** beim Start der Büro-Radar seit 10 min und der Flur-Melder seit 5 s an ist; oder nur der Büro-Radar seit 1 h
