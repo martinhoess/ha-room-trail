@@ -31,7 +31,8 @@ Melder und Telefon-Knoten gehen mit jedem echten Wechsel an oder aus in den Kern
 vergessen den Melder. Taucht ein Melder ohne echten Wechsel mit `on` auf (beim Start, nach `unavailable`), zählt er
 nur als „an“ und ist kein Schritt. Ausnahme: Gibt es noch keinen Raum, setzt er den ersten. Beim Start setzt ihn der
 neueste eingeschaltete Melder, der kürzer als 30 min an ist; sind alle älter, der neueste überhaupt (Radar am
-Schreibtisch bei einem Neuladen). Ein
+Schreibtisch bei einem Neuladen). Nach einem echten Neustart von Home Assistant kennt Room Trail das Alter der Melder nicht; dann
+setzt der erste, der sich mit `on` zurückmeldet, den ersten Raum. Ein
 Türkontakt zählt bei jedem Wechsel zwischen zwei gültigen Zuständen als Bewegung, die Rückkehr aus `unavailable`
 nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Takt des Kerns.
 

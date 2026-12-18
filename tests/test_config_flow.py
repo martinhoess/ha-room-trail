@@ -38,6 +38,16 @@ async def test_room_subentry(hass: HomeAssistant, entry: MockConfigEntry) -> Non
     result = await hass.config_entries.subentries.async_configure(result["flow_id"], {"area": "office", "neighbors": []})
     assert result["errors"] == {"area": "already_configured"}
 
+    # a new room through the dialog gets its occupancy sensor after the reload
+    ar.async_get(hass).async_create("Bath")
+    result = await hass.config_entries.subentries.async_init((entry.entry_id, SUBENTRY_ROOM), context={"source": SOURCE_USER})
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"area": "bath", "neighbors": ["hall"], "motion": ["binary_sensor.bath_pir"], "scanners": []}
+    )
+    assert result["type"] is FlowResultType.CREATE_ENTRY
+    await hass.async_block_till_done()
+    assert hass.states.get("binary_sensor.alex_bath") is not None
+
     result = await entry.start_subentry_reconfigure_flow(hass, sub.subentry_id)
     result = await hass.config_entries.subentries.async_configure(
         result["flow_id"],

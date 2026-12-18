@@ -10,7 +10,7 @@ from homeassistant.util import dt as dt_util
 from homeassistant.config_entries import ConfigSubentryData
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import issue_registry as ir
-from pytest_homeassistant.common import MockConfigEntry
+from pytest_homeassistant.common import MockConfigEntry, async_fire_time_changed
 
 from custom_components.room_trail.const import DOMAIN
 
@@ -67,7 +67,7 @@ async def test_not_home(hass: HomeAssistant, entry: MockConfigEntry, clock: Cloc
     await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
     await _set(hass, clock, PERSON, "not_home", 1100)
     clock.now = 1300
-    entry.runtime_data._on_tick(None)
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=6))  # the registered 5 s tick, not a direct call
     await hass.async_block_till_done()
     assert hass.states.get(ROOM).state == "not_home"
 
@@ -85,6 +85,11 @@ async def test_stuck_sensor_issue(hass: HomeAssistant, entry: MockConfigEntry, c
     issues = ir.async_get(hass).issues
     assert (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar") in issues
     assert hass.states.get(ROOM).attributes["stuck_sensors"] == ["binary_sensor.office_radar"]
+    assert await hass.config_entries.async_unload(entry.entry_id)  # unloading while the issue is open removes it
+    await hass.async_block_till_done()
+    assert (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar") not in ir.async_get(hass).issues
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
     await _set(hass, clock, "binary_sensor.office_radar", "off", 3000)
     assert (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar") not in ir.async_get(hass).issues
 
@@ -143,8 +148,9 @@ async def test_bluetooth_scanner_is_a_phone_signal(hass: HomeAssistant, areas: N
 
 
 async def test_away_at_setup_is_not_home(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
-    await _setup(hass, entry)
-    await _set(hass, clock, PERSON, "not_home", 1000)  # away from the start, no room ever
+    hass.states.async_set(PERSON, "not_home")  # away before the entry starts, no room ever
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
     clock.now = 1200
     entry.runtime_data._on_tick(None)
     await hass.async_block_till_done()
@@ -212,3 +218,17 @@ async def test_long_on_radar_alone_at_start_is_presence(
 async def test_phone_newer_than_radar_at_start(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
     await _seed(hass, entry, {"office_radar": timedelta(minutes=5), "office_phone": timedelta(seconds=10)})
     assert hass.states.get(ROOM).state == "office"
+
+
+async def test_phone_node_events(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    """A phone node switching on moves into a reachable room only; through a wall it stays a signal."""
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1001)
+    await _set(hass, clock, "binary_sensor.living_phone", "on", 1010)
+    state = hass.states.get(ROOM)
+    assert (state.state, state.attributes["reason"]) == ("living", "phone")
+    await _set(hass, clock, "binary_sensor.hall_pir", "off", 1020)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1500)  # office is not next to living: candidate
+    await _set(hass, clock, "binary_sensor.office_phone", "on", 1510)  # living still has the phone: no confirmation
+    state = hass.states.get(ROOM)
+    assert (state.state, state.attributes["candidate"]) == ("living", "office")

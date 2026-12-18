@@ -9,7 +9,7 @@ Diese Datei sagt Prüf-Agents, was in diesem Repo gilt. Was hier nicht steht, wi
 uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt python -m pytest -q -p no:cacheprovider
 ```
 
-- Stand 2026-12-18: 45 grün (28 Kern, 17 HA-Hülle mit `pytest-homeassistant` 2026.12.2).
+- Stand 2026-12-18: 46 grün (28 Kern, 18 HA-Hülle mit `pytest-homeassistant` 2026.12.2).
 - `hassfest` lokal (Beleg 2026-12-18: „Invalid integrations: 0“), Core-Skripte im Tag der Testversion, **ohne** den
   Ordner `homeassistant` der Core-Kopie (sonst verdeckt er das installierte Paket):
 
@@ -31,4 +31,9 @@ uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt p
 - Version: `custom_components/room_trail/manifest.json` → `version`; vor jedem Ausrollen hochzählen. Der Release-Tag
   heißt `v<version>`.
 - Weg: Tag und GitHub-Release, dann als eigenes Repository über den Marketplace installieren.
+- Update einer installierten Version: Marketplace auf `v<version>` setzen, danach Home Assistant neu starten (neuer
+  Python-Code lädt erst dann). Beleg: Die Integrationsinfo (`manifest/get` für `room_trail`) meldet dieselbe `version` wie
+  `manifest.json`.
+- Nach dem Einrichten mit Bluetooth-Tracker: Das Attribut `source` des Trackers muss als Verbindung `bluetooth` an einem
+  der gewählten Scanner-Geräte stehen, sonst bekommt der Raum still kein Telefon-Signal.
 - Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.0 (2026-12-18), Installation über den Marketplace ohne Neustart.
