@@ -31,4 +31,4 @@ uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt p
 - Version: `custom_components/room_trail/manifest.json` → `version`; vor jedem Ausrollen hochzählen. Der Release-Tag
   heißt `v<version>`.
 - Weg: Tag und GitHub-Release, dann als eigenes Repository über den Marketplace installieren.
-- Noch nicht ausgerollt, kein Remote.
+- Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.0 (2026-12-18), Installation über den Marketplace ohne Neustart.
