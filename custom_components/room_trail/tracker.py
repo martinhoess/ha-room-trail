@@ -24,11 +24,13 @@ from .const import (
     CONF_PHONES,
     CONF_SCANNERS,
     DOMAIN,
+    ASLEEP_SECONDS,
     TICK_SECONDS,
 )
 from .engine import RoomEngine
 
 GONE = (STATE_UNAVAILABLE, STATE_UNKNOWN)
+ASLEEP = timedelta(seconds=ASLEEP_SECONDS)
 
 
 def monotonic() -> float:
@@ -158,8 +160,12 @@ class RoomTracker:
         if new is None or new.state in GONE:
             self.engine.forget(entity_id)
         elif old is None or old.state in GONE:
-            if new.state == STATE_ON:
-                self._resume(entity_id, now)
+            if new.state != STATE_ON:
+                pass
+            elif kind == CONF_MOTION and old is not None and dt_util.utcnow() - old.last_changed > ASLEEP:
+                self.engine.motion(area, entity_id, True, now)  # a sleeping sensor woke up by motion
+            else:
+                self._resume(entity_id, now)  # restart or a short dropout: no step
         elif kind == CONF_MOTION:
             self.engine.motion(area, entity_id, new.state == STATE_ON, now)
         elif kind == CONF_PHONES:

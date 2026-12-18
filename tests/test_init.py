@@ -232,3 +232,15 @@ async def test_phone_node_events(hass: HomeAssistant, entry: MockConfigEntry, cl
     await _set(hass, clock, "binary_sensor.office_phone", "on", 1510)  # living still has the phone: no confirmation
     state = hass.states.get(ROOM)
     assert (state.state, state.attributes["candidate"]) == ("living", "office")
+
+
+async def test_sleeping_sensor_wakes_with_motion(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    """A battery PIR that was unavailable for a while and comes back with on is real motion."""
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
+    await _set(hass, clock, "binary_sensor.office_radar", "off", 1010)
+    with freeze_time(dt_util.utcnow() - timedelta(minutes=10)):
+        hass.states.async_set("binary_sensor.hall_pir", "unavailable")
+    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1600)
+    state = hass.states.get(ROOM)
+    assert (state.state, state.attributes["reason"]) == ("hall", "path")

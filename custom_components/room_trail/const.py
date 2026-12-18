@@ -16,3 +16,5 @@ CONF_SCANNERS: Final = "scanners"
 
 STATE_NOT_HOME: Final = "not_home"
 TICK_SECONDS: Final = 5
+# Battery motion sensors that only talk on motion drop to unavailable in between; back with on after this long is motion.
+ASLEEP_SECONDS: Final = 300
