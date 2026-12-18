@@ -36,4 +36,4 @@ uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt p
   `manifest.json`.
 - Nach dem Einrichten mit Bluetooth-Tracker: Das Attribut `source` des Trackers muss als Verbindung `bluetooth` an einem
   der gewählten Scanner-Geräte stehen, sonst bekommt der Raum still kein Telefon-Signal.
-- Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.0 (2026-12-18), Installation über den Marketplace ohne Neustart.
+- Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.1 (2026-12-18); v0.1.0 kam über den Marketplace ohne Neustart, Updates brauchen einen.
