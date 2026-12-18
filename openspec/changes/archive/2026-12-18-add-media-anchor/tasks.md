@@ -1,0 +1,5 @@
+- [x] Engine: `media()`, `_anchored()`, Weg, Telefon und Rückkehr gesperrt, solange Medien im eigenen Raum laufen
+- [x] Hülle: Feld `media` (Domain `media_player`), `playing`/`paused` = an, `unavailable` = aus, Start liest den Zustand
+- [x] Übersetzungen de/en
+- [x] Tests: Engine (9), Hülle (1), Dialog (Mediaplayer in zwei Räumen)
+- [x] Version 0.1.2, README, verify.md

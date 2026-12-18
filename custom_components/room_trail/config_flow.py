@@ -30,6 +30,7 @@ from homeassistant.helpers.selector import (
 from .const import (
     CONF_AREA,
     CONF_DOORS,
+    CONF_MEDIA,
     CONF_MOTION,
     CONF_NEIGHBORS,
     CONF_PERSON,
@@ -73,6 +74,7 @@ ROOM_SCHEMA = vol.Schema(
         vol.Optional(CONF_SCANNERS, default=[]): DeviceSelector(
             DeviceSelectorConfig(filter=[DeviceFilterSelectorConfig(integration="bluetooth")], multiple=True)
         ),
+        vol.Optional(CONF_MEDIA, default=[]): EntitySelector(EntitySelectorConfig(domain="media_player", multiple=True)),
     }
 )
 
@@ -125,7 +127,7 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             others = [sub for sub in self._get_entry().subentries.values() if sub is not current]
             if any(sub.unique_id == area for sub in others):
                 errors[CONF_AREA] = "already_configured"
-            for key in (CONF_MOTION, CONF_DOORS, CONF_PHONES, CONF_SCANNERS):
+            for key in (CONF_MOTION, CONF_DOORS, CONF_PHONES, CONF_SCANNERS, CONF_MEDIA):
                 # one sensor, one room: the tracker maps each entity (and scanner) to a single area
                 if set(user_input.get(key, [])) & {e for sub in others for e in sub.data.get(key, [])}:
                     errors[key] = "used_in_other_room"

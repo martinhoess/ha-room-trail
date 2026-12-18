@@ -18,7 +18,12 @@ PERSON = "person.alex"
 ROOMS = {
     "hall": {"neighbors": ["office", "living"], "motion": ["binary_sensor.hall_pir"]},
     "office": {"neighbors": [], "motion": ["binary_sensor.office_radar"], "phones": ["binary_sensor.office_phone"]},
-    "living": {"neighbors": ["kitchen"], "doors": ["binary_sensor.living_door"], "phones": ["binary_sensor.living_phone"]},
+    "living": {
+        "neighbors": ["kitchen"],
+        "doors": ["binary_sensor.living_door"],
+        "phones": ["binary_sensor.living_phone"],
+        "media": ["media_player.living_tv"],
+    },
     "kitchen": {"neighbors": [], "motion": ["binary_sensor.kitchen_pir"]},
 }
 

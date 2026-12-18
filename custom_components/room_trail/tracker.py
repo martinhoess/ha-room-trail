@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
+from homeassistant.components.media_player import MediaPlayerState
 from homeassistant.const import STATE_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers import area_registry as ar
@@ -19,6 +20,7 @@ from homeassistant.util import dt as dt_util
 from .const import (
     CONF_AREA,
     CONF_DOORS,
+    CONF_MEDIA,
     CONF_MOTION,
     CONF_NEIGHBORS,
     CONF_PERSON,
@@ -31,6 +33,7 @@ from .const import (
 from .engine import RoomEngine
 
 GONE = (STATE_UNAVAILABLE, STATE_UNKNOWN)
+PLAYING = (MediaPlayerState.PLAYING, MediaPlayerState.PAUSED)  # paused: usually still on the couch
 ASLEEP = timedelta(seconds=ASLEEP_SECONDS)
 
 
@@ -65,7 +68,7 @@ class RoomTracker:
         self.areas = sorted(self.engine.neighbors)  # every room of the graph, also neighbours without sensors
         self._kind: dict[str, tuple[str, str]] = {}  # entity_id -> (kind, area)
         for room in rooms:
-            for kind in (CONF_MOTION, CONF_DOORS, CONF_PHONES):
+            for kind in (CONF_MOTION, CONF_DOORS, CONF_PHONES, CONF_MEDIA):
                 for entity_id in room.get(kind, []):
                     self._kind[entity_id] = (kind, room[CONF_AREA])
         # Bluetooth tracker (Private BLE Device): its 'source' attribute names the nearest scanner.
@@ -99,7 +102,9 @@ class RoomTracker:
         on = {
             e: now - max(0.0, (utc - s.last_changed).total_seconds())
             for e in self._kind
-            if self._kind[e][0] != CONF_DOORS and (s := self.hass.states.get(e)) is not None and s.state == STATE_ON
+            if self._kind[e][0] not in (CONF_DOORS, CONF_MEDIA)
+            and (s := self.hass.states.get(e)) is not None
+            and s.state == STATE_ON
         }
         motion = [e for e in on if self._kind[e][0] == CONF_MOTION]  # a phone signal never sets a room
         fresh = [e for e in motion if now - on[e] < self.engine.settings.stuck_after]
@@ -110,6 +115,9 @@ class RoomTracker:
                 self.engine.seen_on(area, entity_id, since, kind == CONF_PHONES)
         if first is not None:
             self._resume(first, on[first])
+        for entity_id, (kind, area) in self._kind.items():
+            if kind == CONF_MEDIA and (s := self.hass.states.get(entity_id)) is not None and s.state in PLAYING:
+                self.engine.media(area, entity_id, True)
         watched = [*self._kind, self.person]
         if self.phone_tracker:
             watched.append(self.phone_tracker)
@@ -160,6 +168,8 @@ class RoomTracker:
         kind, area = self._kind[entity_id]
         if new is None or new.state in GONE:
             self.engine.forget(entity_id)
+        elif kind == CONF_MEDIA:
+            self.engine.media(area, entity_id, new.state in PLAYING)
         elif old is None or old.state in GONE:
             if new.state != STATE_ON:
                 pass

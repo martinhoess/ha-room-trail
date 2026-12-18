@@ -19,7 +19,7 @@ Installation als eigenes Repository über den Marketplace (Kategorie Integration
    Telefon-Knoten (Binärsensoren, die an sind, wenn das Telefon in der Nähe ist). Steht im Raum nur ein
    Bluetooth-Proxy, kommt er unter „Bluetooth-Scanner“ dazu: Hört dieser Scanner das Telefon am besten, zählt das
    als Telefon-Signal des Raums. Nachbarn muss man nur auf einer
-   Seite eintragen, der Graph gilt in beide Richtungen. Als Nachbar zählt nur ein Bereich, der selbst ein Raum ist, und
+   Seite eintragen, der Graph gilt in beide Richtungen. Optional kommen Mediaplayer dazu, etwa der Fernseher. Als Nachbar zählt nur ein Bereich, der selbst ein Raum ist, und
    jeder Melder gehört zu genau einem Raum (eine Tür zwischen Flur und Wohnzimmer also zu einem von beiden).
 
 Danach gibt es einen Sensor „Raum“ mit dem Bereich als Zustand (`not_home`, wenn die Person weg ist) und den
@@ -42,6 +42,9 @@ deshalb ein `for:`.
   zählt nicht, denn genau so flattern Radarmelder.
 - **Telefon:** Ein Telefon-Signal in einem erreichbaren Raum wirkt wie Bewegung. Ist der aktuelle Raum 60 s still
   und meldet ein Nachbarraum das Telefon, kehrt Room Trail dorthin zurück (gegen Übersprechen von Meldern). Melden mehrere Nachbarn das Telefon, gewinnt der, in dem es zuletzt anging.
+- **Medien:** Spielt oder pausiert ein Mediaplayer im Raum der Person, verlässt sie ihn nur über einen bestätigten
+  Kandidaten. Ein einzelner Melder nebenan, der bis zur Couch sieht, versetzt sie dann nicht. Ein Mediaplayer setzt
+  nie selbst einen Raum.
 - **Abwesend:** Ist die Person seit 120 s nicht zuhause, gibt es keinen Raum. Nach dem Heimkommen zählt die erste
   Bewegung ohne Wegeprüfung.
 

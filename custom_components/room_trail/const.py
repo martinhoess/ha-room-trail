@@ -13,6 +13,7 @@ CONF_DOORS: Final = "doors"
 CONF_PHONES: Final = "phones"
 CONF_PHONE_TRACKER: Final = "phone_tracker"
 CONF_SCANNERS: Final = "scanners"
+CONF_MEDIA: Final = "media"
 
 STATE_NOT_HOME: Final = "not_home"
 TICK_SECONDS: Final = 5

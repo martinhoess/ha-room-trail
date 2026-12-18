@@ -276,3 +276,99 @@ def test_no_stuck_report_while_away():
     e.home(False, 10)
     e.tick(4000)
     assert e.room is None and e.stuck_sensors(4000) == []
+
+
+def test_media_holds_room_against_stray_neighbour():
+    """The kitchen PIR sees the couch: three edges while the TV plays do not move the person."""
+    eng = engine_in("living")
+    eng.phone("living", "node", True, 5)
+    eng.media("living", "tv", True)
+    for at in (100, 127, 266):
+        eng.motion("kitchen", "pir", True, at)
+        assert eng.room == "living"
+        eng.motion("kitchen", "pir", False, at + 20)
+        eng.tick(at + 90)
+        assert eng.room == "living"
+    eng.tick(400)
+    assert eng.room == "living"
+
+
+def test_media_paused_leave_via_hall_and_next_room():
+    eng = engine_in("living")
+    eng.media("living", "tv", True)
+    eng.motion("hall", "pir", True, 100)
+    assert eng.room == "living" and eng.candidate is not None and eng.candidate.room == "hall"
+    eng.motion("hall", "pir", False, 104)
+    eng.motion("bedroom", "pir", True, 110)  # next to the candidate: confirmed
+    assert eng.room == "bedroom" and eng.reason == REASON_CANDIDATE
+
+
+def test_media_only_holds_its_own_room():
+    eng = RoomEngine(HOUSE)
+    eng.media("living", "tv", True)
+    assert eng.room is None  # never sets a room
+    eng.activity("office", 10)
+    eng.motion("hall", "pir", True, 100)
+    assert eng.room == "hall" and eng.reason == REASON_PATH
+    eng.media("living", "tv", False)
+    eng.activity("living", 110)
+    eng.media("living", "tv", True)
+    eng.media("living", "tv", False)  # stopped: the neighbour is taken at once again
+    eng.motion("kitchen", "pir", True, 200)
+    assert eng.room == "kitchen" and eng.reason == REASON_PATH
+
+
+def test_media_phone_node_still_hears_the_phone():
+    """The media room's phone node hears the phone through the wall: hall, then bedroom still moves the person."""
+    eng = engine_in("living")
+    eng.phone("living", "node", True, 5)
+    eng.media("living", "tv", True)
+    eng.motion("hall", "pir", True, 100)
+    eng.motion("hall", "pir", False, 104)
+    eng.motion("bedroom", "radar", True, 110)
+    assert eng.room == "bedroom" and eng.reason == REASON_CANDIDATE
+
+
+def test_media_blocks_phone_moves():
+    eng = engine_in("living")
+    eng.media("living", "tv", True)
+    eng.phone("kitchen", "node", True, 10)  # reachable, would be a move
+    assert eng.room == "living"
+    eng.tick(200)  # own room quiet, phone next door: no return either
+    assert eng.room == "living"
+
+
+def test_media_phone_next_door_does_not_confirm_stray_candidate():
+    eng = engine_in("living")
+    eng.phone("living", "node", True, 5)
+    eng.media("living", "tv", True)
+    eng.motion("kitchen", "pir", True, 100)  # sees the couch
+    eng.phone("kitchen", "node", True, 130)  # hears the phone on the couch
+    assert eng.room == "living"
+
+
+def test_media_room_sensor_still_on_when_leaving():
+    eng = engine_in("living")
+    eng.media("living", "tv", True)
+    eng.motion("living", "pir", True, 90)  # stays on for a while after getting up
+    eng.motion("hall", "pir", True, 93)
+    eng.motion("bedroom", "radar", True, 98)  # two rooms away: the walk is proven
+    assert eng.room == "bedroom" and eng.reason == REASON_CANDIDATE
+
+
+def test_media_room_sensor_on_blocks_confirm_next_door():
+    eng = engine_in("living")
+    eng.media("living", "tv", True)
+    eng.motion("living", "pir", True, 90)
+    eng.motion("kitchen", "pir", True, 93)
+    eng.motion("kitchen", "door", True, 98)  # second sign, but next to the busy media room
+    assert eng.room == "living"
+
+
+def test_media_room_busy_two_strays_minutes_apart():
+    eng = engine_in("living")
+    eng.media("living", "tv", True)
+    eng.motion("living", "radar", True, 1)  # sitting, on all the time
+    eng.motion("kitchen", "pir", True, 100)  # sees the couch
+    eng.motion("bath", "pir", True, 270)  # unrelated, long after
+    assert eng.room == "living"

@@ -52,12 +52,14 @@
             "motion": "Motion and presence sensors",
             "doors": "Door contacts",
             "phones": "Phone nearby sensors",
-            "scanners": "Bluetooth scanners"
+            "scanners": "Bluetooth scanners",
+            "media": "Media players"
           },
           "data_description": {
             "doors": "Every opening or closing counts as activity in this room.",
             "phones": "On while the phone is close to this room, for example an ESPHome BLE presence sensor. Acts like motion, but only in rooms reachable by a path; it never moves the person through a wall.",
-            "scanners": "When this scanner hears the phone best, it counts as this room's phone signal. Needs the Bluetooth tracker of the main entry."
+            "scanners": "When this scanner hears the phone best, it counts as this room's phone signal. Needs the Bluetooth tracker of the main entry.",
+            "media": "While one plays or is paused and the person is in this room, they leave it only through a confirmed candidate: one stray sensor next door does not move them. Never sets a room on its own."
           }
         },
         "reconfigure": {
@@ -68,10 +70,12 @@
             "motion": "Motion and presence sensors",
             "doors": "Door contacts",
             "phones": "Phone nearby sensors",
-            "scanners": "Bluetooth scanners"
+            "scanners": "Bluetooth scanners",
+            "media": "Media players"
           },
           "data_description": {
-            "scanners": "When this scanner hears the phone best, it counts as this room's phone signal. Needs the Bluetooth tracker of the main entry."
+            "scanners": "When this scanner hears the phone best, it counts as this room's phone signal. Needs the Bluetooth tracker of the main entry.",
+            "media": "While one plays or is paused and the person is in this room, they leave it only through a confirmed candidate: one stray sensor next door does not move them. Never sets a room on its own."
           }
         }
       }

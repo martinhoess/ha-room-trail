@@ -260,3 +260,17 @@ async def test_radar_back_after_long_outage_is_no_step(
     hass.states.async_set("binary_sensor.office_radar", "on", {"device_class": "occupancy"})
     await hass.async_block_till_done()
     assert hass.states.get(ROOM).state == "hall"
+
+
+async def test_media_player_holds_the_room(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    hass.states.async_set("media_player.living_tv", "paused")  # already paused at start
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.living_door", "on", 1001)
+    assert hass.states.get(ROOM).state == "living"
+    await _set(hass, clock, "binary_sensor.kitchen_pir", "on", 1100)
+    await _set(hass, clock, "binary_sensor.kitchen_pir", "off", 1110)
+    assert hass.states.get(ROOM).state == "living"
+    assert hass.states.get(ROOM).attributes["candidate"] == "kitchen"
+    await _set(hass, clock, "media_player.living_tv", "unavailable", 1120)  # gone counts as stopped
+    await _set(hass, clock, "binary_sensor.kitchen_pir", "on", 1130)
+    assert hass.states.get(ROOM).state == "kitchen"

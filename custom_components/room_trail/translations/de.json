@@ -52,12 +52,14 @@
             "motion": "Bewegungs- und Präsenzmelder",
             "doors": "Türkontakte",
             "phones": "Sensoren „Telefon in der Nähe“",
-            "scanners": "Bluetooth-Scanner"
+            "scanners": "Bluetooth-Scanner",
+            "media": "Mediaplayer"
           },
           "data_description": {
             "doors": "Jedes Öffnen oder Schließen zählt als Bewegung in diesem Raum.",
             "phones": "An, solange das Telefon nah an diesem Raum ist, etwa ein ESPHome-Sensor ble_presence. Wirkt wie Bewegung, aber nur in Räumen, die über einen Weg erreichbar sind; durch eine Wand versetzt es die Person nie.",
-            "scanners": "Hört der Scanner das Telefon am besten, gilt das als Telefon-Signal dieses Raums. Braucht den Bluetooth-Tracker im Haupteintrag."
+            "scanners": "Hört der Scanner das Telefon am besten, gilt das als Telefon-Signal dieses Raums. Braucht den Bluetooth-Tracker im Haupteintrag.",
+            "media": "Spielt oder pausiert einer, während die Person in diesem Raum ist, verlässt sie ihn nur über einen bestätigten Kandidaten: Ein einzelner Melder nebenan versetzt sie nicht. Setzt nie selbst einen Raum."
           }
         },
         "reconfigure": {
@@ -68,10 +70,12 @@
             "motion": "Bewegungs- und Präsenzmelder",
             "doors": "Türkontakte",
             "phones": "Sensoren „Telefon in der Nähe“",
-            "scanners": "Bluetooth-Scanner"
+            "scanners": "Bluetooth-Scanner",
+            "media": "Mediaplayer"
           },
           "data_description": {
-            "scanners": "Hört der Scanner das Telefon am besten, gilt das als Telefon-Signal dieses Raums. Braucht den Bluetooth-Tracker im Haupteintrag."
+            "scanners": "Hört der Scanner das Telefon am besten, gilt das als Telefon-Signal dieses Raums. Braucht den Bluetooth-Tracker im Haupteintrag.",
+            "media": "Spielt oder pausiert einer, während die Person in diesem Raum ist, verlässt sie ihn nur über einen bestätigten Kandidaten: Ein einzelner Melder nebenan versetzt sie nicht. Setzt nie selbst einen Raum."
           }
         }
       }

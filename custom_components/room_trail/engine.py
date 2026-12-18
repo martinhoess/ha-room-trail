@@ -6,6 +6,7 @@ Times are seconds (any monotonic clock); calls must come in time order.
 Contract for the caller:
 - motion(on=True/False) for real state changes only; a sensor already on at start may be fed as on.
 - forget(sensor) when a sensor turns unavailable/unknown: it leaves the on-sets, no time stamp, no edge.
+- media(on=True/False) when a media player of a room starts or stops playing (paused counts as playing).
 - tick() regularly (a few seconds) so time rules fire without events.
 """
 
@@ -73,6 +74,7 @@ class RoomEngine:
         self._motion_on: dict[str, dict[str, float]] = {}  # room -> sensor -> on since
         self._phone_on: dict[str, set[str]] = {}
         self._phone_start: dict[str, float] = {}
+        self._media_on: dict[str, set[str]] = {}
         self._home = True
         self._away_since: float | None = None
 
@@ -104,6 +106,17 @@ class RoomEngine:
             motion.pop(sensor, None)
         for phones in self._phone_on.values():
             phones.discard(sensor)
+        for players in self._media_on.values():
+            players.discard(sensor)
+
+    def media(self, room: str, player: str, on: bool) -> None:
+        """A media player of a room plays or stopped. It is no activity and never sets a room; while one plays in
+        the person's room, they leave it only through a confirmed candidate."""
+        players = self._media_on.setdefault(room, set())
+        if on:
+            players.add(player)
+        else:
+            players.discard(player)
 
     def activity(self, room: str, now: float, source: str = "") -> None:
         """Something happened in a room (motion started, a door moved). source names the sensor."""
@@ -118,7 +131,7 @@ class RoomEngine:
         elif room == self.room:
             self.candidate = None  # the current room is busy, so a candidate elsewhere is not us
         else:
-            via = self._path(room, now)
+            via = None if self._anchored() else self._path(room, now)
             if via is not None:
                 self._set(room, now, REASON_PATH, via)
             elif self.candidate is not None and self._confirms_candidate(room, source, now):
@@ -144,11 +157,12 @@ class RoomEngine:
             return
         if self.room is None or room == self.room:
             return
-        via = self._path(room, now)
+        via = None if self._anchored() else self._path(room, now)
         if via is not None:
             self._set(room, now, REASON_PHONE, via)
         elif (
-            self.candidate is not None
+            not self._anchored()  # anchored, only motion or a door confirms: the node next door may hear the couch
+            and self.candidate is not None
             and self.candidate.room == room
             and self._confirms_candidate(room, f"phone:{sensor}", now)
         ):
@@ -176,7 +190,7 @@ class RoomEngine:
         if self._away_active(now):
             self._clear_for_away(now)
             return
-        if self.room is None or self._phone_on.get(self.room):
+        if self.room is None or self._phone_on.get(self.room) or self._anchored():
             return
         if now - self._quiet_since(self.room, now) < self.settings.phone_return:
             return
@@ -220,6 +234,10 @@ class RoomEngine:
                     queue.append(nxt)
         return None
 
+    def _anchored(self) -> bool:
+        """Media plays in the person's room: no move by path or phone, only a confirmed candidate."""
+        return self.room is not None and bool(self._media_on.get(self.room))
+
     def _confirms_candidate(self, room: str, source: str, now: float) -> bool:
         """A second, independent sign in the candidate room or next to it, while the current room stayed
         quiet and its phone signal is off. The same sensor firing again proves nothing: flapping sensors
@@ -233,7 +251,16 @@ class RoomEngine:
         elif room not in self.neighbors.get(cand.room, ()):
             return False
         current = self.room or ""
-        if self._phone_on.get(current) or self._busy(current, now):
+        # anchored, a candidate is the only way out: the room's phone node may still hear the phone next door, and a
+        # sign two rooms away proves the walk even while the room's own sensor is still on from leaving
+        far = (
+            room != cand.room
+            and room not in self.neighbors.get(current, ())
+            and now - cand.since <= self.settings.trail_window  # a walk, not two stray sensors minutes apart
+        )
+        if self._phone_on.get(current) and not self._anchored():
+            return False
+        if self._busy(current, now) and not (self._anchored() and far):
             return False
         # quiet = no new rising edge since the candidate; a sensor merely timing out is not activity
         return self._last_start.get(current, float("-inf")) <= cand.since

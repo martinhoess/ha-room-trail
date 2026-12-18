@@ -96,6 +96,10 @@ async def test_sensor_in_two_rooms_refused_and_area_rename_followed(
         result["flow_id"], {"area": "bath", "neighbors": [], "motion": ["binary_sensor.hall_pir"]}
     )
     assert result["errors"] == {"motion": "used_in_other_room"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"area": "bath", "neighbors": [], "media": ["media_player.living_tv"]}
+    )
+    assert result["errors"] == {"media": "used_in_other_room"}
 
     # kitchen moves to the bath area: living named kitchen as neighbour and now names bath
     ar.async_get(hass).async_create("Bath")
