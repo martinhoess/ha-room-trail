@@ -236,12 +236,23 @@ def test_forget_unavailable_sensor():
     assert eng.room == "living"
 
 
-def test_stuck_sensor_stops_holding_the_room():
+def test_long_on_in_own_room_is_presence():
     eng = engine_in("office")
-    eng.motion("office", "radar", True, 0)  # never goes off again
-    eng.motion("kitchen", "pir", True, 2000)
-    eng.activity("living", 2030, "door")
-    assert eng.room == "living"  # the radar has been on for over 30 min, so the office counts as quiet
+    eng.motion("office", "radar", True, 0)  # sitting for hours
+    eng.motion("kitchen", "pir", True, 5000)
+    eng.activity("living", 5030, "door")
+    assert eng.room == "office" and eng.stuck_sensors(5030) == []
+
+
+def test_stuck_sensor_elsewhere_is_reported_and_ignored():
+    eng = engine_in("toilet")
+    eng.motion("hall", "pir", True, 0)  # phantom that never goes off, person stays in the toilet
+    assert eng.room == "hall"
+    eng.activity("toilet", 10, "pir")
+    assert eng.stuck_sensors(1799) == []
+    assert eng.stuck_sensors(1800) == [("hall", "pir")]
+    eng.activity("office", 2000, "radar")  # the hanging hall pir is no stepping stone any more
+    assert eng.room == "toilet"
 
 
 def test_short_visit_to_bedroom_and_back():

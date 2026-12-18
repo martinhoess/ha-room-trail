@@ -32,7 +32,7 @@ class Settings:
     phone_return: float = 60.0
     away_delay: float = 120.0
     trailing_block: float = 45.0  # the room just left may echo for this long (radar fading time)
-    stuck_after: float = 1800.0  # a motion sensor on for longer than this no longer keeps a room busy
+    stuck_after: float = 1800.0  # on this long while the person is elsewhere: the sensor hangs
 
 
 @dataclass
@@ -241,10 +241,25 @@ class RoomEngine:
             and now - self._away_since >= self.settings.away_delay
         )
 
-    def _busy(self, room: str, now: float) -> bool:
-        """A motion sensor of the room is on, and not for so long that it must be stuck."""
+    def stuck_sensors(self, now: float) -> list[tuple[str, str]]:
+        """(room, sensor) of motion sensors on for longer than stuck_after in a room the person is not in.
+
+        In the person's own room a long on is normal (a radar while sitting)."""
         limit = self.settings.stuck_after
-        return any(now - since < limit for since in self._motion_on.get(room, {}).values())
+        return sorted(
+            (room, sensor)
+            for room, sensors in self._motion_on.items()
+            if room != self.room
+            for sensor, since in sensors.items()
+            if now - since >= limit
+        )
+
+    def _busy(self, room: str, now: float) -> bool:
+        """A motion sensor of the room is on and does not hang (see stuck_sensors)."""
+        limit = self.settings.stuck_after
+        return any(
+            room == self.room or now - since < limit for since in self._motion_on.get(room, {}).values()
+        )
 
     def _quiet_since(self, room: str | None, now: float) -> float:
         """Last time the room was busy (now if it still is), but not before it was entered."""

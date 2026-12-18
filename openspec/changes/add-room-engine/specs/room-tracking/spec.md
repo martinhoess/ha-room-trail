@@ -7,7 +7,8 @@ aktuelle Raum ist, an ihn grenzt oder über Räume erreichbar ist, deren Aktivit
 (Standard 120 s) und nach dem Betreten des aktuellen Raums begann, oder deren Melder noch an ist. Jede steigende
 Flanke jedes Melders zählt. In den ersten `trailing_block` (Standard 45 s) nach einem Wechsel SHALL NOT der zuletzt
 verlassene Raum über einen Melder erreichbar sein, der nur noch vom Hinweg an ist. Ein Melder, der länger als
-`stuck_after` (Standard 30 min) an ist, SHALL NOT einen Raum belegt halten.
+`stuck_after` (Standard 30 min) an ist, während die Person in einem anderen Raum ist, gilt als hängend: Er SHALL NOT
+seinen Raum belegt halten, und `stuck_sensors()` SHALL ihn melden. Im eigenen Raum ist langes An Anwesenheit.
 
 #### Scenario: Kurzer Abstecher ins Schlafzimmer
 
@@ -18,9 +19,15 @@ verlassene Raum über einen Melder erreichbar sein, der nur noch vom Hinweg an i
 
 #### Scenario: Hängender Melder
 
-- **WHEN** der Büro-Radar seit über 30 min an ist und Küche und Wohnzimmer nacheinander anschlagen
-- **THEN** ist der Raum Wohnzimmer
-- Beleg: `tests/test_engine.py::test_stuck_sensor_stops_holding_the_room`
+- **WHEN** der Flur-Melder seit 30 min an ist, während die Person im WC ist
+- **THEN** meldet die Engine ihn als hängend, und er dient nicht mehr als Zwischenraum
+- Beleg: `tests/test_engine.py::test_stuck_sensor_elsewhere_is_reported_and_ignored`
+
+#### Scenario: Langes Sitzen
+
+- **WHEN** der Büro-Radar stundenlang an ist und die Person im Büro ist
+- **THEN** gilt er nicht als hängend und hält das Büro belegt
+- Beleg: `tests/test_engine.py::test_long_on_in_own_room_is_presence`
 
 #### Scenario: Vom Büro über den Flur ins Wohnzimmer
 

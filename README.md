@@ -17,7 +17,8 @@ für Home Assistant fehlen noch.
   zählt, wenn die Räume dazwischen seit dem Betreten des aktuellen Raums und in den letzten 120 s Bewegung hatten
   oder ihr Melder noch an ist. Ausnahme: In den ersten 45 s nach einem Wechsel zählt der Raum, aus dem man kam,
   nicht über einen Melder, der nur noch vom Hinweg an ist. So holt ein nachlaufender Radar niemanden zurück.
-- **Hängende Melder:** Ein Melder, der länger als 30 min an ist, hält seinen Raum nicht mehr belegt.
+- **Hängende Melder:** Ein Melder, der länger als 30 min an ist, während die Person woanders ist, gilt als hängend.
+  Er hält seinen Raum nicht mehr belegt und wird gemeldet. Im eigenen Raum ist langes An Anwesenheit (Radar beim Sitzen).
 - **Kandidat:** Bewegung in einem nicht erreichbaren Raum wird zum Kandidaten. Er gilt erst, wenn binnen 180 s ein
   zweiter, unabhängiger Hinweis kommt: ein anderer Melder dort, Bewegung nebenan oder das Telefon-Signal des
   Raums. Der aktuelle Raum muss dabei still sein, und sein Telefon-Signal muss aus sein. Derselbe Melder zweimal
