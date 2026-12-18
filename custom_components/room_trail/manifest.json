@@ -1,0 +1,14 @@
+{
+  "domain": "room_trail",
+  "name": "Room Trail",
+  "codeowners": [
+    "@martinhoess"
+  ],
+  "config_flow": true,
+  "documentation": "https://github.com/martinhoess/ha-room-trail",
+  "integration_type": "service",
+  "iot_class": "calculated",
+  "issue_tracker": "https://github.com/martinhoess/ha-room-trail/issues",
+  "requirements": [],
+  "version": "0.1.0"
+}

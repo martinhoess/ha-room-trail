@@ -261,3 +261,18 @@ def test_short_visit_to_bedroom_and_back():
     eng.motion("bedroom", "pir", True, 105)
     eng.motion("office", "radar", True, 200)  # back after 95 s, hall and bedroom pir both still on
     assert eng.room == "office" and eng.via == ("hall",)
+
+
+def test_away_before_any_room():
+    e = RoomEngine(HOUSE)
+    e.home(False, 0)
+    e.tick(130)
+    assert (e.room, e.reason) == (None, "away")
+
+
+def test_no_stuck_report_while_away():
+    e = RoomEngine(HOUSE)
+    e.motion("office", "radar", True, 0)
+    e.home(False, 10)
+    e.tick(4000)
+    assert e.room is None and e.stuck_sensors(4000) == []

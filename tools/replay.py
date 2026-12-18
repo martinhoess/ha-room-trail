@@ -16,6 +16,7 @@ mapping.json:
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import sqlite3
 import sys
@@ -23,8 +24,15 @@ from collections import Counter
 from datetime import datetime
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from custom_components.room_trail.engine import RoomEngine  # noqa: E402
+# engine.py alone: the package __init__ needs Home Assistant, the engine does not
+_spec = importlib.util.spec_from_file_location(
+    "room_trail_engine", Path(__file__).resolve().parents[1] / "custom_components/room_trail/engine.py"
+)
+assert _spec and _spec.loader
+_engine = importlib.util.module_from_spec(_spec)
+sys.modules[_spec.name] = _engine  # dataclasses look the module up by name
+_spec.loader.exec_module(_engine)
+RoomEngine = _engine.RoomEngine
 
 STUCK = 1800  # motion on for longer than this is a stuck sensor, not a person
 TICK = 5

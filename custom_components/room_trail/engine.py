@@ -244,7 +244,10 @@ class RoomEngine:
     def stuck_sensors(self, now: float) -> list[tuple[str, str]]:
         """(room, sensor) of motion sensors on for longer than stuck_after in a room the person is not in.
 
-        In the person's own room a long on is normal (a radar while sitting)."""
+        In the person's own room a long on is normal (a radar while sitting). Without a room (away, unknown)
+        nothing is reported: a pet or a guest is not a fault."""
+        if self.room is None:
+            return []
         limit = self.settings.stuck_after
         return sorted(
             (room, sensor)
@@ -269,7 +272,7 @@ class RoomEngine:
         return max(busy, self.since if self.since is not None else float("-inf"))
 
     def _clear_for_away(self, now: float) -> None:
-        if self.room is not None:
+        if self.room is not None or self.reason != REASON_AWAY:  # also when away before the first room
             self._set(None, now, REASON_AWAY)
 
     def _set(self, room: str | None, now: float, reason: str, via: tuple[str, ...] = ()) -> None:

@@ -1,0 +1,96 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "This person is already tracked.",
+      "person_changed": "The person cannot be changed; add a new entry instead.",
+      "reconfigure_successful": "Changed."
+    },
+    "step": {
+      "user": {
+        "title": "Room Trail",
+        "description": "Track which room a person is in. Add the rooms afterwards, each with the rooms it connects to.",
+        "data": {
+          "person": "Person",
+          "phone_tracker": "Phone Bluetooth tracker"
+        },
+        "data_description": {
+          "phone_tracker": "Optional, for example from Private BLE Device. Its source attribute names the scanner that hears the phone best; which scanner belongs to which room is set per room."
+        }
+      },
+      "reconfigure": {
+        "title": "Change Room Trail",
+        "data": {
+          "person": "Person",
+          "phone_tracker": "Phone Bluetooth tracker"
+        },
+        "data_description": {
+          "phone_tracker": "Optional, for example from Private BLE Device. Its source attribute names the scanner that hears the phone best; which scanner belongs to which room is set per room."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "entry_type": "Room",
+      "initiate_flow": {
+        "user": "Add room"
+      },
+      "abort": {
+        "reconfigure_successful": "Room updated."
+      },
+      "error": {
+        "already_configured": "This area is already a room.",
+        "used_in_other_room": "Already used by another room. Each sensor belongs to exactly one room."
+      },
+      "step": {
+        "user": {
+          "title": "Add room",
+          "description": "A room is an area. Neighbours are the areas you can walk to directly from here; the link works both ways.",
+          "data": {
+            "area": "Area",
+            "neighbors": "Neighbouring areas",
+            "motion": "Motion and presence sensors",
+            "doors": "Door contacts",
+            "phones": "Phone nearby sensors",
+            "scanners": "Bluetooth scanners"
+          },
+          "data_description": {
+            "doors": "Every opening or closing counts as activity in this room.",
+            "phones": "On while the phone is close to this room, for example an ESPHome BLE presence sensor. Acts like motion, but only in rooms reachable by a path; it never moves the person through a wall.",
+            "scanners": "When this scanner hears the phone best, it counts as this room's phone signal. Needs the Bluetooth tracker of the main entry."
+          }
+        },
+        "reconfigure": {
+          "title": "Change room",
+          "data": {
+            "area": "Area",
+            "neighbors": "Neighbouring areas",
+            "motion": "Motion and presence sensors",
+            "doors": "Door contacts",
+            "phones": "Phone nearby sensors",
+            "scanners": "Bluetooth scanners"
+          },
+          "data_description": {
+            "scanners": "When this scanner hears the phone best, it counts as this room's phone signal. Needs the Bluetooth tracker of the main entry."
+          }
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "room": {
+        "name": "Room",
+        "state": {
+          "not_home": "Not home"
+        }
+      }
+    }
+  },
+  "issues": {
+    "stuck_sensor": {
+      "title": "Sensor seems stuck",
+      "description": "{entity_id} has been on for over 30 minutes while the person is in another room. Room Trail ignores it until it turns off."
+    }
+  }
+}

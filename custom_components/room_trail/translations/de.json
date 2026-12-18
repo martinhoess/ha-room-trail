@@ -1,0 +1,96 @@
+{
+  "config": {
+    "abort": {
+      "already_configured": "Diese Person wird schon verfolgt.",
+      "person_changed": "Die Person lässt sich nicht ändern; dafür einen neuen Eintrag anlegen.",
+      "reconfigure_successful": "Geändert."
+    },
+    "step": {
+      "user": {
+        "title": "Room Trail",
+        "description": "Bestimmt, in welchem Raum eine Person ist. Die Räume kommen danach dazu, jeweils mit den Räumen, an die sie grenzen.",
+        "data": {
+          "person": "Person",
+          "phone_tracker": "Bluetooth-Tracker des Telefons"
+        },
+        "data_description": {
+          "phone_tracker": "Optional, etwa von Private BLE Device. Sein Attribut source nennt den Scanner, der das Telefon am besten hört; welcher Scanner zu welchem Raum gehört, steht beim Raum."
+        }
+      },
+      "reconfigure": {
+        "title": "Room Trail ändern",
+        "data": {
+          "person": "Person",
+          "phone_tracker": "Bluetooth-Tracker des Telefons"
+        },
+        "data_description": {
+          "phone_tracker": "Optional, etwa von Private BLE Device. Sein Attribut source nennt den Scanner, der das Telefon am besten hört; welcher Scanner zu welchem Raum gehört, steht beim Raum."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "room": {
+      "entry_type": "Raum",
+      "initiate_flow": {
+        "user": "Raum hinzufügen"
+      },
+      "abort": {
+        "reconfigure_successful": "Raum geändert."
+      },
+      "error": {
+        "already_configured": "Dieser Bereich ist schon ein Raum.",
+        "used_in_other_room": "Steht schon bei einem anderen Raum. Jeder Melder gehört zu genau einem Raum."
+      },
+      "step": {
+        "user": {
+          "title": "Raum hinzufügen",
+          "description": "Ein Raum ist ein Bereich. Nachbarn sind die Bereiche, in die man von hier direkt gehen kann; die Verbindung gilt in beide Richtungen.",
+          "data": {
+            "area": "Bereich",
+            "neighbors": "Angrenzende Bereiche",
+            "motion": "Bewegungs- und Präsenzmelder",
+            "doors": "Türkontakte",
+            "phones": "Sensoren „Telefon in der Nähe“",
+            "scanners": "Bluetooth-Scanner"
+          },
+          "data_description": {
+            "doors": "Jedes Öffnen oder Schließen zählt als Bewegung in diesem Raum.",
+            "phones": "An, solange das Telefon nah an diesem Raum ist, etwa ein ESPHome-Sensor ble_presence. Wirkt wie Bewegung, aber nur in Räumen, die über einen Weg erreichbar sind; durch eine Wand versetzt es die Person nie.",
+            "scanners": "Hört der Scanner das Telefon am besten, gilt das als Telefon-Signal dieses Raums. Braucht den Bluetooth-Tracker im Haupteintrag."
+          }
+        },
+        "reconfigure": {
+          "title": "Raum ändern",
+          "data": {
+            "area": "Bereich",
+            "neighbors": "Angrenzende Bereiche",
+            "motion": "Bewegungs- und Präsenzmelder",
+            "doors": "Türkontakte",
+            "phones": "Sensoren „Telefon in der Nähe“",
+            "scanners": "Bluetooth-Scanner"
+          },
+          "data_description": {
+            "scanners": "Hört der Scanner das Telefon am besten, gilt das als Telefon-Signal dieses Raums. Braucht den Bluetooth-Tracker im Haupteintrag."
+          }
+        }
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "room": {
+        "name": "Raum",
+        "state": {
+          "not_home": "Nicht zuhause"
+        }
+      }
+    }
+  },
+  "issues": {
+    "stuck_sensor": {
+      "title": "Melder scheint zu hängen",
+      "description": "{entity_id} ist seit über 30 Minuten an, während die Person in einem anderen Raum ist. Room Trail übergeht ihn, bis er ausgeht."
+    }
+  }
+}

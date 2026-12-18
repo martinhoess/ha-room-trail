@@ -5,11 +5,27 @@ Sie ist für Haushalte gebaut, in denen fast immer nur eine Person zuhause ist.
 
 Die Grundlage sind Bewegungsmelder, Türkontakte und ein Wegegraph, der festhält, welche Räume aneinander
 grenzen. Man kommt nur über Nachbarräume von einem Raum in einen anderen. Meldet ein Raum Bewegung, der auf
-diesem Weg nicht erreichbar ist, gilt das zunächst als Fehlauslöser. Signale wie „Telefon in der Nähe“ bestätigen
-nur und helfen, wenn ein Melder versagt hat. Gelernt wird nichts, jede Entscheidung hat eine Regel und einen Grund.
+diesem Weg nicht erreichbar ist, gilt das zunächst als Fehlauslöser. Signale wie „Telefon in der Nähe“ wirken
+wie Bewegung, aber nie durch eine Wand, und helfen, wenn ein Melder versagt hat. Gelernt wird nichts, jede Entscheidung hat eine Regel und einen Grund.
 
-Stand: Der Kern (`custom_components/room_trail/engine.py`) ist fertig und getestet. Der Dialog und die Sensoren
-für Home Assistant fehlen noch.
+## Einrichten
+
+Installation als eigenes Repository über den Marketplace (Kategorie Integration), danach unter Geräte & Dienste
+„Room Trail“ hinzufügen:
+
+1. Person wählen. Ein Eintrag gehört zu einer Person. Optional dazu ein Bluetooth-Tracker des Telefons, etwa von
+   Private BLE Device; er lässt sich auch später über „Neu konfigurieren“ eintragen.
+2. Je Raum einen Untereintrag anlegen: Bereich, Nachbarräume, Bewegungs- oder Präsenzmelder, Türkontakte und
+   Telefon-Knoten (Binärsensoren, die an sind, wenn das Telefon in der Nähe ist). Steht im Raum nur ein
+   Bluetooth-Proxy, kommt er unter „Bluetooth-Scanner“ dazu: Hört dieser Scanner das Telefon am besten, zählt das
+   als Telefon-Signal des Raums. Nachbarn muss man nur auf einer
+   Seite eintragen, der Graph gilt in beide Richtungen. Als Nachbar zählt nur ein Bereich, der selbst ein Raum ist, und
+   jeder Melder gehört zu genau einem Raum (eine Tür zwischen Flur und Wohnzimmer also zu einem von beiden).
+
+Danach gibt es einen Sensor „Raum“ mit dem Bereich als Zustand (`not_home`, wenn die Person weg ist) und den
+Attributen `reason`, `via`, `candidate`, `since` und `stuck_sensors`, dazu je Raum einen Belegt-Sensor. Ein hängender
+Melder erscheint zusätzlich unter Reparaturen. Kurze Aufenthalte kommen vor (Durchgehen), Automationen brauchen
+deshalb ein `for:`.
 
 ## Regeln
 
@@ -18,13 +34,14 @@ für Home Assistant fehlen noch.
   oder ihr Melder noch an ist. Ausnahme: In den ersten 45 s nach einem Wechsel zählt der Raum, aus dem man kam,
   nicht über einen Melder, der nur noch vom Hinweg an ist. So holt ein nachlaufender Radar niemanden zurück.
 - **Hängende Melder:** Ein Melder, der länger als 30 min an ist, während die Person woanders ist, gilt als hängend.
-  Er hält seinen Raum nicht mehr belegt und wird gemeldet. Im eigenen Raum ist langes An Anwesenheit (Radar beim Sitzen).
+  Er hält seinen Raum nicht mehr belegt und wird gemeldet. Im eigenen Raum ist langes An Anwesenheit (Radar beim Sitzen). Ist die Person
+  weg, wird nichts gemeldet (Haustier, Besuch).
 - **Kandidat:** Bewegung in einem nicht erreichbaren Raum wird zum Kandidaten. Er gilt erst, wenn binnen 180 s ein
   zweiter, unabhängiger Hinweis kommt: ein anderer Melder dort, Bewegung nebenan oder das Telefon-Signal des
   Raums. Der aktuelle Raum muss dabei still sein, und sein Telefon-Signal muss aus sein. Derselbe Melder zweimal
   zählt nicht, denn genau so flattern Radarmelder.
 - **Telefon:** Ein Telefon-Signal in einem erreichbaren Raum wirkt wie Bewegung. Ist der aktuelle Raum 60 s still
-  und meldet genau ein Nachbarraum das Telefon, kehrt Room Trail dorthin zurück (gegen Übersprechen von Meldern).
+  und meldet ein Nachbarraum das Telefon, kehrt Room Trail dorthin zurück (gegen Übersprechen von Meldern). Melden mehrere Nachbarn das Telefon, gewinnt der, in dem es zuletzt anging.
 - **Abwesend:** Ist die Person seit 120 s nicht zuhause, gibt es keinen Raum. Nach dem Heimkommen zählt die erste
   Bewegung ohne Wegeprüfung.
 
@@ -48,7 +65,7 @@ Zeitraum über 1800-mal kurz durch eine Wand.
 ## Tests
 
 ```bash
-uv run -q --python 3.14 --no-project --with pytest python -m pytest -q -p no:cacheprovider -c /dev/null --rootdir . tests
+uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt python -m pytest -q -p no:cacheprovider
 ```
 
 ## Lizenz

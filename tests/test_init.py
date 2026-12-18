@@ -1,0 +1,159 @@
+"""The tracker follows states, entities show the room."""
+
+from __future__ import annotations
+
+from homeassistant.core import HomeAssistant
+from homeassistant.config_entries import ConfigSubentryData
+from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import issue_registry as ir
+from pytest_homeassistant.common import MockConfigEntry
+
+from custom_components.room_trail.const import DOMAIN
+
+from .conftest import PERSON, ROOMS, Clock
+
+ROOM = "sensor.alex_room"
+
+
+async def _setup(hass: HomeAssistant, entry: MockConfigEntry) -> None:
+    hass.states.async_set(PERSON, "home")
+    for e in ("hall_pir", "office_radar", "kitchen_pir", "office_phone", "living_phone"):
+        hass.states.async_set(f"binary_sensor.{e}", "off")
+    hass.states.async_set("binary_sensor.living_door", "off")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def _set(hass: HomeAssistant, clock: Clock, entity: str, state: str, at: float) -> None:
+    clock.now = at
+    hass.states.async_set(entity, state)
+    await hass.async_block_till_done()
+
+
+async def test_walk_and_occupancy(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _setup(hass, entry)
+    assert hass.states.get(ROOM).state == "unknown"
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
+    assert hass.states.get(ROOM).state == "office"
+    assert hass.states.get("binary_sensor.alex_office").state == "on"
+    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1100)
+    await _set(hass, clock, "binary_sensor.office_radar", "off", 1101)
+    await _set(hass, clock, "binary_sensor.living_door", "on", 1110)
+    state = hass.states.get(ROOM)
+    assert state.state == "living"
+    assert state.attributes["area_name"] == "Living" and state.attributes["reason"] == "path"
+    assert hass.states.get("binary_sensor.alex_office").state == "off"
+    assert hass.states.get("binary_sensor.alex_living").state == "on"
+
+
+async def test_wall_jump_and_unavailable(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
+    await _set(hass, clock, "binary_sensor.office_radar", "off", 1050)
+    await _set(hass, clock, "binary_sensor.kitchen_pir", "on", 2000)  # no hall in between
+    assert hass.states.get(ROOM).state == "office"
+    assert hass.states.get(ROOM).attributes["candidate"] == "kitchen"
+    await _set(hass, clock, "binary_sensor.living_door", "unavailable", 2010)
+    await _set(hass, clock, "binary_sensor.living_door", "off", 2020)  # back from unavailable is no move
+    assert hass.states.get(ROOM).state == "office"
+
+
+async def test_not_home(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
+    await _set(hass, clock, PERSON, "not_home", 1100)
+    clock.now = 1300
+    entry.runtime_data._on_tick(None)
+    await hass.async_block_till_done()
+    assert hass.states.get(ROOM).state == "not_home"
+
+
+async def test_stuck_sensor_issue(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
+    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1100)
+    await _set(hass, clock, "binary_sensor.kitchen_pir", "on", 1110)  # stays on, but kitchen is not reachable
+    await _set(hass, clock, "binary_sensor.living_door", "on", 1120)
+    assert hass.states.get(ROOM).state == "living"
+    clock.now = 1001 + 1800
+    entry.runtime_data._on_tick(None)
+    await hass.async_block_till_done()
+    issues = ir.async_get(hass).issues
+    assert (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar") in issues
+    assert hass.states.get(ROOM).attributes["stuck_sensors"] == ["binary_sensor.office_radar"]
+    await _set(hass, clock, "binary_sensor.office_radar", "off", 3000)
+    assert (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar") not in ir.async_get(hass).issues
+
+
+async def test_bluetooth_scanner_is_a_phone_signal(hass: HomeAssistant, areas: None, clock: Clock) -> None:
+    """The scanner named in the tracker's source attribute gives its room the phone signal."""
+    scanner_host = MockConfigEntry(domain="bluetooth")
+    scanner_host.add_to_hass(hass)
+    devices = dr.async_get(hass)
+    scanners = {
+        room: devices.async_get_or_create(
+            config_entry_id=scanner_host.entry_id, connections={(dr.CONNECTION_BLUETOOTH, mac)}
+        ).id
+        for room, mac in (("living", "AA:00:00:00:00:01"), ("kitchen", "aa:00:00:00:00:02"))
+    }
+    tracker = "device_tracker.alex_phone"
+    rooms = {room: {**cfg, "scanners": [scanners[room]] if room in scanners else []} for room, cfg in ROOMS.items()}
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Alex",
+        data={"person": PERSON, "phone_tracker": tracker},
+        unique_id=PERSON,
+        subentries_data=[
+            ConfigSubentryData(
+                data={"area": room, "motion": [], "doors": [], "phones": [], **cfg},
+                subentry_type="room",
+                title=room.capitalize(),
+                unique_id=room,
+            )
+            for room, cfg in rooms.items()
+        ],
+    )
+    entry.add_to_hass(hass)
+    hass.states.async_set(tracker, "home", {"source": "AA:00:00:00:00:02"})  # kitchen, before setup
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
+    await _set(hass, clock, "binary_sensor.office_radar", "off", 1010)
+    assert hass.states.get(ROOM).state == "office"  # kitchen phone signal alone never jumps a wall
+
+    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1100)
+    clock.now = 1105
+    hass.states.async_set(tracker, "home", {"source": "AA:00:00:00:00:01"})
+    await hass.async_block_till_done()
+    state = hass.states.get(ROOM)
+    assert (state.state, state.attributes["reason"]) == ("living", "phone")
+
+    clock.now = 1200
+    hass.states.async_set(tracker, "home", {"source": "AA:00:00:00:00:02"})  # lower case in the registry
+    await hass.async_block_till_done()
+    assert hass.states.get(ROOM).state == "kitchen"
+
+    clock.now = 1300
+    hass.states.async_set(tracker, "not_home", {})
+    await hass.async_block_till_done()
+    assert hass.states.get(ROOM).state == "kitchen"  # losing the signal moves nobody
+
+
+async def test_away_at_setup_is_not_home(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _setup(hass, entry)
+    await _set(hass, clock, PERSON, "not_home", 1000)  # away from the start, no room ever
+    clock.now = 1200
+    entry.runtime_data._on_tick(None)
+    await hass.async_block_till_done()
+    assert hass.states.get(ROOM).state == "not_home"
+
+
+async def test_back_from_unavailable_is_no_step(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1001)
+    await _set(hass, clock, "binary_sensor.hall_pir", "off", 1010)
+    await _set(hass, clock, "binary_sensor.office_radar", "unavailable", 1020)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1030)  # reconnects with on
+    assert hass.states.get(ROOM).state == "hall"
+    await _set(hass, clock, "binary_sensor.office_radar", "off", 1040)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1050)  # a real edge counts again
+    assert hass.states.get(ROOM).state == "office"
