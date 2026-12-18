@@ -1,0 +1,30 @@
+schema: spec-driven
+
+context: |
+  Language: German
+  All artifacts must be written in German (echte Umlaute ä/ö/ü/ß).
+  Keep OpenSpec structural headings and SHALL/MUST keywords in English.
+  Code identifiers are English; prefer snake_case where the language allows it.
+
+  Projekt: Room Trail (Domain room_trail), eine Home-Assistant-Integration, die den Raum einer Person
+  bestimmt. Grundlage sind Bewegungsmelder, Türkontakte und ein Wegegraph (welcher Raum an welchen grenzt).
+  Signale „Telefon in der Nähe“ (ESPHome-BLE-Knoten) bestätigen nur und dienen als Rückfall.
+  Grundsatz: keine gelernten Werte, jede Entscheidung ist mit einer Regel und einem Grund erklärbar.
+  Der Kern (engine.py) hängt nicht von Home Assistant ab und lässt sich mit alten Verläufen nachrechnen.
+  Öffentliches Repo: keine echten Hosts, Namen, Entitäts-IDs aus dem Haus oder Zugänge.
+
+rules:
+  specs:
+    - Jedes Szenario ist prüfbar und nennt seinen Beleg (Test, Nachrechnung oder Prüfschritt aus .claude/verify.md).
+  tasks:
+    - Jede Aufgabe nennt, womit sie belegt wird.
+
+operations:
+  apply:
+    guidance:
+      - Nach jedem abgeschlossenen Baustein Code-Review (Subagent ash bzw. mh-code-review), Findings beheben, dann committen.
+      - Fertig heißt, mother führt .claude/verify.md aus und meldet grün; ripley prüft danach, ob die Tests die geänderte Stelle überhaupt messen.
+      - "Verify-Kontrakt laut globaler CLAUDE.md, Abschnitt „Verify-Kontrakt je Projekt“: .claude/verify.md kommt in den Commit mit dem ersten Testkommando oder Deploy und zieht bei jeder Änderung von Testaufruf, Version, Port, Stack, Ablage oder Health-Pfad im selben Commit mit."
+  archive:
+    guidance:
+      - Vor dem Archivieren muss mother auf .claude/verify.md grün gemeldet haben, sofern die Datei existiert.
