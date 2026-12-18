@@ -23,8 +23,9 @@ der Kern beginnt ohne Raum.
 ### Requirement: Zustände in den Kern
 Melder und Telefon-Knoten gehen mit jedem echten Wechsel an oder aus in den Kern. `unavailable` und `unknown`
 vergessen den Melder. Taucht ein Melder ohne echten Wechsel mit `on` auf (beim Start, nach `unavailable`), zählt er
-nur als „an“ und ist kein Schritt. Ausnahme: Gibt es noch keinen Raum und ist er kürzer als 30 min an, darf er den
-ersten Raum setzen; beim Start gehen die eingeschalteten Melder nach Alter sortiert ein, der neueste gewinnt. Ein
+nur als „an“ und ist kein Schritt. Ausnahme: Gibt es noch keinen Raum, setzt er den ersten. Beim Start setzt ihn der
+neueste eingeschaltete Melder, der kürzer als 30 min an ist; sind alle älter, der neueste überhaupt (Radar am
+Schreibtisch bei einem Neuladen). Ein
 Türkontakt zählt bei jedem Wechsel zwischen zwei gültigen Zuständen als Bewegung, die Rückkehr aus `unavailable`
 nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Takt des Kerns.
 
@@ -33,6 +34,11 @@ nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Ta
   2 h an ist und der Küchen-Melder frisch
 - **THEN** wird das Büro der erste Raum; im zweiten Fall die Küche
 - Beleg: `tests/test_init.py::test_sensor_turning_up_on_after_setup`, `test_stuck_at_start_does_not_take_the_room`
+
+#### Scenario: Zwei frische Melder, ein alter allein
+- **WHEN** beim Start der Büro-Radar seit 10 min und der Flur-Melder seit 5 s an ist; oder nur der Büro-Radar seit 1 h
+- **THEN** ist der erste Raum der Flur; im zweiten Fall das Büro
+- Beleg: `tests/test_init.py::test_newest_sensor_at_start_wins`, `test_long_on_radar_alone_at_start_is_presence`
 
 #### Scenario: Rückkehr aus unavailable mit Raum
 - **WHEN** die Person im Flur ist und der Büro-Radar von `unavailable` mit `on` zurückkommt

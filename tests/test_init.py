@@ -183,3 +183,27 @@ async def test_stuck_at_start_does_not_take_the_room(hass: HomeAssistant, entry:
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
     assert hass.states.get(ROOM).state == "kitchen"
+
+
+async def _seed(hass: HomeAssistant, entry: MockConfigEntry, ages: dict[str, timedelta]) -> None:
+    """Set up with these sensors on since 'age' ago, everything else off."""
+    hass.states.async_set(PERSON, "home")
+    for e in ("hall_pir", "office_radar", "kitchen_pir", "office_phone", "living_phone", "living_door"):
+        hass.states.async_set(f"binary_sensor.{e}", "off")
+    for e, age in sorted(ages.items(), key=lambda kv: -kv[1]):
+        with freeze_time(dt_util.utcnow() - age):
+            hass.states.async_set(f"binary_sensor.{e}", "on")
+    assert await hass.config_entries.async_setup(entry.entry_id)
+    await hass.async_block_till_done()
+
+
+async def test_newest_sensor_at_start_wins(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _seed(hass, entry, {"office_radar": timedelta(minutes=10), "hall_pir": timedelta(seconds=5)})
+    assert hass.states.get(ROOM).state == "hall"
+
+
+async def test_long_on_radar_alone_at_start_is_presence(
+    hass: HomeAssistant, entry: MockConfigEntry, clock: Clock
+) -> None:
+    await _seed(hass, entry, {"office_radar": timedelta(hours=1)})  # reload while sitting at the desk
+    assert hass.states.get(ROOM).state == "office"
