@@ -32,7 +32,9 @@ vergessen den Melder. Taucht ein Melder ohne echten Wechsel mit `on` auf (beim S
 nur als „an“ und ist kein Schritt. Ausnahme: Gibt es noch keinen Raum, setzt er den ersten. Beim Start setzt ihn der
 neueste eingeschaltete Melder, der kürzer als 30 min an ist; sind alle älter, der neueste überhaupt (Radar am
 Schreibtisch bei einem Neuladen). Nach einem echten Neustart von Home Assistant kennt Room Trail das Alter der Melder nicht; dann
-setzt der erste, der sich mit `on` zurückmeldet, den ersten Raum. Ein
+setzt der erste, der sich mit `on` zurückmeldet, den ersten Raum. Ausnahme Batterie-Melder: War ein Bewegungsmelder
+länger als 5 min `unavailable` und meldet sich mit `on`, ist das Bewegung und zählt als Schritt; solche Melder senden nur
+bei Bewegung und gelten dazwischen als nicht verfügbar. Ein
 Türkontakt zählt bei jedem Wechsel zwischen zwei gültigen Zuständen als Bewegung, die Rückkehr aus `unavailable`
 nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Takt des Kerns.
 
@@ -41,6 +43,11 @@ nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Ta
   2 h an ist und der Küchen-Melder frisch
 - **THEN** wird das Büro der erste Raum; im zweiten Fall die Küche
 - Beleg: `tests/test_init.py::test_sensor_turning_up_on_after_setup`, `test_stuck_at_start_does_not_take_the_room`
+
+#### Scenario: Schlafender Batterie-Melder wacht mit Bewegung auf
+- **WHEN** die Person im Büro ist und der Flur-Melder nach 10 min `unavailable` mit `on` zurückkommt
+- **THEN** wechselt der Raum über den Weg in den Flur
+- Beleg: `tests/test_init.py::test_sleeping_sensor_wakes_with_motion`
 
 #### Scenario: Zwei frische Melder, ein alter allein
 - **WHEN** beim Start der Büro-Radar seit 10 min und der Flur-Melder seit 5 s an ist; oder nur der Büro-Radar seit 1 h
