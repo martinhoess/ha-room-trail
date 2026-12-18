@@ -1,0 +1,95 @@
+# ha-integration Specification
+
+## Purpose
+
+TBD - created by archiving change add-ha-integration. Update Purpose after archive.
+
+## Requirements
+
+### Requirement: Einrichtung je Person und Raum
+Ein Eintrag gehört zu genau einer Person. Jeder Raum ist ein Untereintrag mit einem Bereich, der in diesem Eintrag nur
+einmal vorkommt. Ein Raum kann sich nicht selbst als Nachbarn haben. Ändern sich die Räume, lädt der Eintrag neu und
+der Kern beginnt ohne Raum.
+
+#### Scenario: Person doppelt
+- **WHEN** für dieselbe Person ein zweiter Eintrag angelegt wird
+- **THEN** bricht der Dialog mit `already_configured` ab
+- Beleg: `tests/test_config_flow.py::test_user_flow`
+
+#### Scenario: Bereich doppelt, Raum als eigener Nachbar
+- **WHEN** ein Raum mit einem schon vergebenen Bereich angelegt wird, oder ein Raum sich selbst als Nachbarn nennt
+- **THEN** meldet der Dialog den Fehler am Feld Bereich, beziehungsweise entfernt den Raum aus seinen Nachbarn
+- Beleg: `tests/test_config_flow.py::test_room_subentry`
+
+#### Scenario: Raum entfernt
+- **WHEN** ein Raum-Untereintrag gelöscht wird
+- **THEN** verschwindet sein Belegt-Sensor aus der Entitätsliste, die anderen bleiben
+- Beleg: `tests/test_config_flow.py::test_removed_room_drops_its_sensor`
+
+### Requirement: Zustände in den Kern
+Melder und Telefon-Knoten gehen mit jedem echten Wechsel an oder aus in den Kern. `unavailable` und `unknown`
+vergessen den Melder. Taucht ein Melder ohne echten Wechsel mit `on` auf (beim Start, nach `unavailable`), zählt er
+nur als „an“ und ist kein Schritt. Ausnahme: Gibt es noch keinen Raum, setzt er den ersten. Beim Start setzt ihn der
+neueste eingeschaltete Melder, der kürzer als 30 min an ist; sind alle älter, der neueste überhaupt (Radar am
+Schreibtisch bei einem Neuladen). Ein
+Türkontakt zählt bei jedem Wechsel zwischen zwei gültigen Zuständen als Bewegung, die Rückkehr aus `unavailable`
+nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Takt des Kerns.
+
+#### Scenario: Melder kommt nach dem Start mit on, hängender Melder beim Start
+- **WHEN** nach dem Einrichten der Büro-Radar von `unavailable` auf `on` geht; oder beim Start der Büro-Radar seit
+  2 h an ist und der Küchen-Melder frisch
+- **THEN** wird das Büro der erste Raum; im zweiten Fall die Küche
+- Beleg: `tests/test_init.py::test_sensor_turning_up_on_after_setup`, `test_stuck_at_start_does_not_take_the_room`
+
+#### Scenario: Zwei frische Melder, ein alter allein
+- **WHEN** beim Start der Büro-Radar seit 10 min und der Flur-Melder seit 5 s an ist; oder nur der Büro-Radar seit 1 h
+- **THEN** ist der erste Raum der Flur; im zweiten Fall das Büro
+- Beleg: `tests/test_init.py::test_newest_sensor_at_start_wins`, `test_long_on_radar_alone_at_start_is_presence`,
+  `test_phone_newer_than_radar_at_start` (ein Telefon-Knoten setzt nie den ersten Raum)
+
+#### Scenario: Rückkehr aus unavailable mit Raum
+- **WHEN** die Person im Flur ist und der Büro-Radar von `unavailable` mit `on` zurückkommt
+- **THEN** bleibt der Raum Flur; erst der nächste echte Wechsel zählt
+- Beleg: `tests/test_init.py::test_back_from_unavailable_is_no_step`
+
+#### Scenario: Weg über den Flur
+- **WHEN** der Büro-Melder angeht, dann der Flur, dann die Wohnzimmertür
+- **THEN** zeigt der Sensor „Raum“ das Wohnzimmer mit Grund `path`, der Belegt-Sensor Wohnzimmer ist an, Büro aus
+- Beleg: `tests/test_init.py::test_walk_and_occupancy`
+
+#### Scenario: Sprung durch die Wand, Tür kommt aus unavailable zurück
+- **WHEN** die Küche ohne Flur meldet und danach die Wohnzimmertür von `unavailable` auf `off` geht
+- **THEN** bleibt der Raum Büro, die Küche steht als Kandidat im Attribut
+- Beleg: `tests/test_init.py::test_wall_jump_and_unavailable`
+
+#### Scenario: Abwesend
+- **WHEN** die Person länger als 120 s nicht zuhause ist
+- **THEN** zeigt der Sensor „Raum“ `not_home`
+- Beleg: `tests/test_init.py::test_not_home`
+
+### Requirement: Telefon über Bluetooth-Scanner
+Hat der Eintrag einen Bluetooth-Tracker, gilt sein Attribut `source` als Telefon-Signal des Raums, dem dieser
+Scanner zugeordnet ist, solange der Tracker `home` ist. Wechselt der Scanner, verliert der alte Raum das Signal.
+Wie jedes Telefon-Signal bestätigt es nur und versetzt die Person nie durch eine Wand. Die Person bleibt im
+Eintrag fest, der Tracker lässt sich nachträglich ändern.
+
+#### Scenario: Scanner wechselt
+- **WHEN** das Telefon zuerst am Küchen-Scanner hängt, während die Person im Büro ist, dann nach dem Flur am
+  Wohnzimmer-Scanner, dann wieder an der Küche, dann verloren geht
+- **THEN** bleibt erst das Büro, dann folgen Wohnzimmer (Grund `phone`) und Küche, und der Verlust ändert nichts
+- Beleg: `tests/test_init.py::test_bluetooth_scanner_is_a_phone_signal`
+
+#### Scenario: Tracker nachtragen
+- **WHEN** der Eintrag neu konfiguriert wird, einmal mit anderer Person, einmal mit Tracker
+- **THEN** bricht der Dialog mit `person_changed` ab, beziehungsweise speichert den Tracker und lädt neu
+- Beleg: `tests/test_config_flow.py::test_reconfigure_adds_tracker_keeps_person`
+
+### Requirement: Hängende Melder als Reparatur-Hinweis
+Meldet der Kern einen hängenden Melder, legt die Hülle einen Reparatur-Hinweis je Melder an und nennt ihn im
+Attribut `stuck_sensors`. Geht der Melder aus, verschwindet der Hinweis. Ohne Raum (weg oder noch unbekannt) meldet
+der Kern nichts, weil dann ein Haustier oder Besuch der Grund sein kann.
+
+#### Scenario: Radar bleibt nach dem Gehen an
+- **WHEN** der Büro-Radar 30 min an ist, während die Person im Wohnzimmer ist, und später ausgeht
+- **THEN** gibt es erst einen Hinweis `stuck_<eintrag>_<melder>`, nach dem Aus keinen mehr
+- Beleg: `tests/test_init.py::test_stuck_sensor_issue`
