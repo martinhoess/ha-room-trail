@@ -23,6 +23,34 @@ def engine_in(room: str, now: float = 0.0) -> RoomEngine:
     return eng
 
 
+def test_door_closed_behind_is_no_step_back():
+    eng = engine_in("living")
+    eng.motion("hall", "pir", True, 100)
+    eng.door("living", True, 105, "door")  # pulled shut behind us
+    assert eng.room == "hall" and eng.candidate is None
+    eng.door("living", False, 115, "door")  # opened again: coming back
+    assert eng.room == "living" and eng.reason == REASON_PATH
+    eng.motion("hall", "pir", False, 116)
+    eng.motion("bedroom", "pir", True, 118)  # out of reach: a candidate
+    assert eng.candidate is not None
+    eng.door("living", True, 120, "door")  # shut from inside: activity in our own room
+    assert eng.room == "living" and eng.candidate is None
+    eng.motion("hall", "pir", True, 300)
+    eng.motion("hall", "pir", False, 310)
+    eng.door("living", True, 360, "door")  # a minute after leaving, closing counts again
+    assert eng.room == "living"
+
+
+def test_closing_door_sets_the_first_room_after_coming_home():
+    eng = engine_in("living")
+    eng.home(False, 100)
+    eng.tick(230)
+    assert eng.room is None
+    eng.home(True, 240)
+    eng.door("living", True, 250, "door")  # no room yet: nobody left through this door
+    assert eng.room == "living" and eng.reason == REASON_FIRST
+
+
 def test_walk_via_hall():
     eng = engine_in("office")
     eng.motion("hall", "pir", True, 100)

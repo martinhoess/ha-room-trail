@@ -6,7 +6,8 @@ Times are seconds (any monotonic clock); calls must come in time order.
 Contract for the caller:
 - motion(on=True/False) for real state changes only; a sensor already on at start may be fed as on.
 - forget(sensor) when a sensor turns unavailable/unknown: it leaves the on-sets, no time stamp, no edge.
-- media(on=True/False) when a media player of a room starts or stops playing (paused counts as playing).
+- door(closed=True/False) for every real change of a door contact.
+- media(on=True/False) when a media player of a room starts or stops playing (paused and buffering count as playing).
 - tick() regularly (a few seconds) so time rules fire without events.
 """
 
@@ -145,6 +146,14 @@ class RoomEngine:
             elif self.candidate is None or self.candidate.room != room:
                 self.candidate = Candidate(room, now, source)
         self._last_active[room] = now
+
+    def door(self, room: str, closed: bool, now: float, source: str = "") -> None:
+        """A door of a room opened or closed: activity. One exception: closing the door of a room left within
+        trailing_block is the person pulling it shut behind them, not a step back."""
+        left = now - self._left.get(room, float("-inf")) < self.settings.trailing_block
+        if closed and left and self.room not in (None, room):
+            return
+        self.activity(room, now, source)
 
     def phone(self, room: str, sensor: str, on: bool, now: float) -> None:
         """A 'phone is near' signal of a room changed. It never creates a candidate on its own."""

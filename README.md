@@ -32,7 +32,8 @@ deshalb ein `for:`.
 - **Betreten:** Bewegung oder Türwechsel in einem Nachbarraum übernimmt den Raum sofort. Ein entfernter Raum
   zählt, wenn die Räume dazwischen seit dem Betreten des aktuellen Raums und in den letzten 120 s Bewegung hatten
   oder ihr Melder noch an ist. Ausnahme: Ein Raum, den man vor weniger als 45 s verlassen hat, zählt
-  nicht über einen Melder, der nur noch vom Hinweg an ist. So holt ein nachlaufender Radar niemanden zurück.
+  nicht über einen Melder, der nur noch vom Hinweg an ist, und das Schließen seiner Tür zählt in dieser Zeit nicht. So holt weder ein
+  nachlaufender Radar noch die Tür, die man hinter sich zuzieht, jemanden zurück.
 - **Hängende Melder:** Ein Melder, der länger als 30 min an ist, während die Person woanders ist, gilt als hängend (gezählt ab dem Verlassen seines Raums).
   Er hält seinen Raum nicht mehr belegt und steht im Attribut `stuck_sensors`; 3 Stunden nach dem Verlassen des Raums kommt ein Hinweis unter Reparaturen,
   bis der Melder ausgeht oder die Person den Raum wieder betritt. Im eigenen Raum ist langes An Anwesenheit (Radar beim Sitzen). Ist die Person weg, wird nichts Neues
@@ -43,7 +44,7 @@ deshalb ein `for:`.
   zählt nicht, denn genau so flattern Radarmelder.
 - **Telefon:** Ein Telefon-Signal in einem erreichbaren Raum wirkt wie Bewegung. Ist der aktuelle Raum 60 s still
   und meldet ein Nachbarraum das Telefon, kehrt Room Trail dorthin zurück (gegen Übersprechen von Meldern). Melden mehrere Nachbarn das Telefon, gewinnt der, in dem es zuletzt anging.
-- **Medien:** Spielt oder pausiert ein Mediaplayer im Raum der Person, verlässt sie ihn nur über einen bestätigten
+- **Medien:** Spielt, puffert oder pausiert ein Mediaplayer im Raum der Person, verlässt sie ihn nur über einen bestätigten
   Kandidaten. Ein einzelner Melder nebenan, der bis zur Couch sieht, versetzt sie dann nicht. Ein Mediaplayer setzt
   nie selbst einen Raum.
 - **Abwesend:** Ist die Person seit 120 s nicht zuhause, gibt es keinen Raum. Nach dem Heimkommen zählt die erste
@@ -59,11 +60,11 @@ verglichen mit den Phasen, in denen ein BLE-Raumsensor mindestens 10 min denselb
 
 | | Anteil |
 |---|---|
-| gleicher Raum | 95,5 % |
-| Durchgangs- oder Nebenraum | 3,1 % |
+| gleicher Raum | 95,4 % |
+| Durchgangs- oder Nebenraum | 3,2 % |
 | anderer Hauptraum | 1,4 % |
 
-Direkte Wechsel zwischen zwei Haupträumen ohne Zwischenraum: 5 in 28 Tagen. Der BLE-Sensor selbst sprang im selben
+Direkte Wechsel zwischen zwei Haupträumen ohne Zwischenraum: 4 in 28 Tagen. Der BLE-Sensor selbst sprang im selben
 Zeitraum über 1800-mal kurz durch eine Wand.
 
 ## Tests

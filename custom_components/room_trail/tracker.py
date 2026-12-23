@@ -36,7 +36,8 @@ from .const import (
 from .engine import RoomEngine
 
 GONE = (STATE_UNAVAILABLE, STATE_UNKNOWN)
-PLAYING = (MediaPlayerState.PLAYING, MediaPlayerState.PAUSED)  # paused: usually still on the couch
+# paused: usually still on the couch; buffering: playing with a slow stream
+PLAYING = (MediaPlayerState.PLAYING, MediaPlayerState.PAUSED, MediaPlayerState.BUFFERING)
 ASLEEP = timedelta(seconds=ASLEEP_SECONDS)
 
 
@@ -208,7 +209,7 @@ class RoomTracker:
         elif kind == CONF_PHONES:
             self.engine.phone(area, entity_id, new.state == STATE_ON, now)
         elif old.state != new.state:
-            self.engine.activity(area, now, entity_id)  # a door moved
+            self.engine.door(area, new.state != STATE_ON, now, entity_id)
         self._publish()
 
     def _resume(self, entity_id: str, since: float) -> None:

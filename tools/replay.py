@@ -9,7 +9,7 @@ engine agrees with stable phases of a reference room sensor (for example a Bermu
 mapping.json:
     {"neighbors": {"hall": ["office", ...], ...},
      "motion": {"<entity_id>": "<room>", ...},       # on/off, rising edge is activity
-     "door": {"<entity_id>": "<room>", ...},         # every change is activity
+     "door": {"<entity_id>": "<room>", ...},         # on = open; every change is a door moving
      "phone": {"<entity_id>": "<room>", ...},        # on = phone near
      "reference": {"entity_id": "<sensor>", "states": {"<state>": "<room>", ...}}}
 """
@@ -63,7 +63,7 @@ def load(db: str, mapping: dict) -> tuple[list[tuple[float, int, str, str, bool]
             continue
         if kind == "door":
             if state in ("on", "off"):  # unavailable/unknown are radio gaps, not a door moving
-                events.append((a, 1, kind, entity, True))
+                events.append((a, 1, kind, entity, state == "on"))
         elif state == "on" and (kind != "motion" or b - a <= STUCK):
             # off before on at the same instant (order key 0), so a sensor never looks stuck
             events.append((a, 1, kind, entity, True))
@@ -100,7 +100,7 @@ def replay(db: str, mapping_path: str) -> None:
         elif kind == "phone":
             eng.phone(room, entity, on, now)
         else:
-            eng.activity(room, now, entity)
+            eng.door(room, not on, now, entity)
         note(now, before)
 
     days = (events[-1][0] - events[0][0]) / 86400

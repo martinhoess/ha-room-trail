@@ -14,11 +14,21 @@ aktuelle Raum ist, an ihn grenzt oder über Räume erreichbar ist, deren Aktivit
 (Standard 120 s) und nach dem Betreten des aktuellen Raums begann, oder deren Melder noch an ist. Jede steigende
 Flanke jedes Melders zählt. Ein Raum, den die Person vor weniger als `trailing_block` (Standard 45 s) verlassen hat,
 SHALL NOT über einen Melder erreichbar sein, der nur noch vom Hinweg an ist; das gilt auch für den Raum zwei Schritte
-zurück (Büro, Flur, Schlafzimmer). Ein Melder, der länger als `stuck_after` (Standard 30 min) an ist, während die
+zurück (Büro, Flur, Schlafzimmer). Schließt die Tür eines Raums, den die Person vor weniger als `trailing_block`
+verlassen hat, SHALL das NOT zählen: Sie zieht die Tür hinter sich zu. Öffnen zählt immer. Bekannte Grenze: Kehrt die
+Person in dieser Zeit durch die offene Tür zurück und schließt sie von innen, zählt auch das nicht; hat der Raum keinen
+eigenen Melder, bleibt der Raum der Nachbarraum, bis das Telefon-Signal zurückholt oder die Tür wieder geht. Ein Melder, der länger als `stuck_after` (Standard 30 min) an ist, während die
 Person in einem anderen Raum ist, gilt als hängend: Er SHALL NOT seinen Raum belegt halten, und `stuck_sensors()` SHALL
 ihn melden. Gezählt wird ab dem Verlassen seines Raums, nicht ab dem Einschalten: Ein Radar, der beim Sitzen
 stundenlang an war, hängt nicht in dem Moment, in dem die Person hinausgeht. `report_sensors()` SHALL davon nur die
 nennen, die so länger als `report_after` (Standard 3 h) an sind. Im eigenen Raum ist langes An Anwesenheit.
+
+#### Scenario: Tür hinter sich zuziehen
+- **WHEN** die Person vom Wohnzimmer in den Flur geht und 5 s später die Wohnzimmertür schließt
+- **THEN** bleibt der Raum Flur, und das Wohnzimmer wird kein Kandidat; öffnet die Tür 10 s später oder schließt sie
+  60 s nach dem Verlassen, übernimmt das Wohnzimmer wieder. Ohne Raum (nach dem Heimkommen) setzt auch das Schließen den ersten
+- Beleg: `tests/test_engine.py::test_door_closed_behind_is_no_step_back`,
+  `test_closing_door_sets_the_first_room_after_coming_home`, `tests/test_init.py::test_door_closed_behind_is_no_step_back`
 
 #### Scenario: Radar flattert hinter der Person
 - **WHEN** die Person vom Büro über den Flur ins Schlafzimmer geht, der Flur-Melder noch an ist und der Büro-Radar

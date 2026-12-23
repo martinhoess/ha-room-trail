@@ -45,11 +45,14 @@ vergessen den Melder. Taucht ein Melder ohne echten Wechsel mit `on` auf (beim S
 nur als „an“ und ist kein Schritt. Ausnahme: Gibt es noch keinen Raum, setzt er den ersten. Beim Start setzt ihn der
 neueste eingeschaltete Melder, der kürzer als 30 min an ist; sind alle älter, der neueste überhaupt (Radar am
 Schreibtisch bei einem Neuladen). Nach einem echten Neustart von Home Assistant kennt Room Trail das Alter der Melder nicht; dann
-setzt der erste, der sich mit `on` zurückmeldet, den ersten Raum. Ausnahme Batterie-Melder: War ein Melder der Klasse
+setzt der erste, der sich mit `on` zurückmeldet, den ersten Raum. Bekannte Grenze: Kommt die Person heim und ein
+Melder ist fälschlich an, setzt er den ersten Raum, bis ein Melder in einem Nachbarraum anschlägt; aus einem nicht
+angrenzenden Raum erst, wenn der falsche Melder aus ist. Room Trail kann einen falschen nicht von einem echten unterscheiden. Ausnahme Batterie-Melder: War ein Melder der Klasse
 `motion` länger als 5 min `unavailable` oder `unknown` und meldet sich mit `on`, ist das Bewegung und zählt als Schritt;
 solche PIRs senden nur bei Bewegung und gelten dazwischen als nicht verfügbar. Radar- und Präsenzmelder (`occupancy`,
 `presence`) schlafen nicht und bleiben bei der Regel oben. Ein
-Türkontakt zählt bei jedem Wechsel zwischen zwei gültigen Zuständen als Bewegung, die Rückkehr aus `unavailable`
+Türkontakt geht bei jedem Wechsel zwischen zwei gültigen Zuständen als „geöffnet“ oder „geschlossen“ in den Kern (`on` ist
+offen) und zählt dort als Bewegung, außer beim Zuziehen hinter sich (Spec `room-tracking`); die Rückkehr aus `unavailable` zählt
 nicht. Die Person schaltet zwischen zuhause und abwesend. Ist sie beim Start abwesend oder taucht ihre Entität erst
 später als abwesend auf, gilt das sofort, ohne die Frist fürs Weggehen: Ein eingeschalteter Melder setzt dann keinen
 Raum. Alle 5 s läuft der Takt des Kerns.
@@ -153,12 +156,12 @@ der Kern nichts, weil dann ein Haustier oder Besuch der Grund sein kann.
   `tests/test_engine.py::test_report_counts_from_leaving_the_room`
 
 ### Requirement: Mediaplayer je Raum
-Ein Raum SHALL Mediaplayer nennen können (Domain `media_player`), jeder gehört zu genau einem Raum. `playing` und `paused`
-gehen als „läuft“ in den Kern, jeder andere Zustand als „gestoppt“, `unavailable` und `unknown` vergessen ihn. Beim
+Ein Raum SHALL Mediaplayer nennen können (Domain `media_player`), jeder gehört zu genau einem Raum. `playing`, `paused`
+und `buffering` gehen als „läuft“ in den Kern, jeder andere Zustand als „gestoppt“, `unavailable` und `unknown` vergessen ihn. Beim
 Start zählt ein Mediaplayer, der schon läuft, sofort.
 
-#### Scenario: Pausiert beim Start, dann nicht verfügbar
-- **WHEN** der Fernseher beim Start pausiert, die Person im Wohnzimmer ist und der Küchenmelder anschlägt, danach der
+#### Scenario: Pausiert beim Start, puffert, dann nicht verfügbar
+- **WHEN** der Fernseher beim Start pausiert, die Person im Wohnzimmer ist, der Fernseher puffert und der Küchenmelder anschlägt, danach der
   Fernseher `unavailable` wird und der Küchenmelder erneut anschlägt
 - **THEN** bleibt der Raum erst Wohnzimmer mit Kandidat Küche, danach ist er Küche
 - Beleg: `tests/test_init.py::test_media_player_holds_the_room`

@@ -312,6 +312,17 @@ async def test_short_outage_of_a_pir_is_no_step(hass: HomeAssistant, entry: Mock
     assert hass.states.get(ROOM).state == "office"
 
 
+async def test_door_closed_behind_is_no_step_back(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.living_door", "on", 1001)
+    assert hass.states.get(ROOM).state == "living"
+    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1020)
+    await _set(hass, clock, "binary_sensor.living_door", "off", 1025)  # pulled shut from the hall
+    assert hass.states.get(ROOM).state == "hall"
+    await _set(hass, clock, "binary_sensor.living_door", "on", 1030)  # opened again: back in
+    assert hass.states.get(ROOM).state == "living"
+
+
 async def test_door_back_from_unavailable_open_is_no_move(
     hass: HomeAssistant, entry: MockConfigEntry, clock: Clock
 ) -> None:
@@ -434,6 +445,7 @@ async def test_media_player_holds_the_room(hass: HomeAssistant, entry: MockConfi
     await _setup(hass, entry)
     await _set(hass, clock, "binary_sensor.living_door", "on", 1001)
     assert hass.states.get(ROOM).state == "living"
+    await _set(hass, clock, "media_player.living_tv", "buffering", 1050)  # a slow stream still plays
     await _set(hass, clock, "binary_sensor.kitchen_pir", "on", 1100)
     await _set(hass, clock, "binary_sensor.kitchen_pir", "off", 1110)
     assert hass.states.get(ROOM).state == "living"
