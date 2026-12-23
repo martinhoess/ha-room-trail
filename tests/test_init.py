@@ -84,7 +84,10 @@ async def test_stuck_sensor_issue(hass: HomeAssistant, entry: MockConfigEntry, c
     await hass.async_block_till_done()
     assert hass.states.get(ROOM).attributes["stuck_sensors"] == ["binary_sensor.office_radar"]
     assert not ir.async_get(hass).issues  # skipped after 30 min, the repair issue waits for report_after
-    clock.now = 1001 + 10800
+    clock.now = 1100 + 10800 - 1  # counted from leaving the office at 1100, not from the radar turning on
+    entry.runtime_data._on_tick(None)
+    assert not ir.async_get(hass).issues
+    clock.now = 1100 + 10800
     entry.runtime_data._on_tick(None)
     await hass.async_block_till_done()
     issues = ir.async_get(hass).issues
@@ -105,7 +108,7 @@ async def test_stuck_sensor_issue_stays_until_the_sensor_turns_off(
     await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
     await _set(hass, clock, "binary_sensor.hall_pir", "on", 1100)
     await _set(hass, clock, "binary_sensor.living_door", "on", 1120)
-    clock.now = 1001 + 10800
+    clock.now = 1100 + 10800
     entry.runtime_data._on_tick(None)
     issue = (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar")
     assert issue in ir.async_get(hass).issues

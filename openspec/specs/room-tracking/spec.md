@@ -14,7 +14,7 @@ aktuelle Raum ist, an ihn grenzt oder über Räume erreichbar ist, deren Aktivit
 Flanke jedes Melders zählt. In den ersten `trailing_block` (Standard 45 s) nach einem Wechsel SHALL NOT der zuletzt
 verlassene Raum über einen Melder erreichbar sein, der nur noch vom Hinweg an ist. Ein Melder, der länger als
 `stuck_after` (Standard 30 min) an ist, während die Person in einem anderen Raum ist, gilt als hängend: Er SHALL NOT
-seinen Raum belegt halten, und `stuck_sensors()` SHALL ihn melden, mit einer längeren Frist als Argument nur die länger hängenden. Im eigenen Raum ist langes An Anwesenheit.
+seinen Raum belegt halten, und `stuck_sensors()` SHALL ihn melden. `report_sensors()` SHALL davon nur die nennen, die seit dem Verlassen ihres Raums länger als `report_after` (Standard 3 h) an sind. Im eigenen Raum ist langes An Anwesenheit.
 
 #### Scenario: Kurzer Abstecher ins Schlafzimmer
 

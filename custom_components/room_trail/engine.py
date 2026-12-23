@@ -34,7 +34,8 @@ class Settings:
     away_delay: float = 120.0
     trailing_block: float = 45.0  # the room just left may echo for this long (radar fading time)
     stuck_after: float = 1800.0  # on this long while the person is elsewhere: the sensor hangs
-    report_after: float = 10800.0  # hanging this long is worth a repair issue; battery PIRs often lose an off for a while
+    # on this long since the person was last in the room: worth a repair issue; battery PIRs often lose an off for a while
+    report_after: float = 10800.0
 
 
 @dataclass
@@ -73,6 +74,7 @@ class RoomEngine:
         self._last_active: dict[str, float] = {}
         self._last_start: dict[str, float] = {}  # last rising edge, the only thing that counts as a step
         self._motion_on: dict[str, dict[str, float]] = {}  # room -> sensor -> on since
+        self._left: dict[str, float] = {}  # room -> when the person last left it
         self._phone_on: dict[str, set[str]] = {}
         self._phone_start: dict[str, float] = {}
         self._media_on: dict[str, set[str]] = {}
@@ -281,20 +283,31 @@ class RoomEngine:
             and now - self._away_since >= self.settings.away_delay
         )
 
-    def stuck_sensors(self, now: float, after: float | None = None) -> list[tuple[str, str]]:
-        """(room, sensor) of motion sensors on for longer than after (default stuck_after) in a room the person is not in.
+    def stuck_sensors(self, now: float) -> list[tuple[str, str]]:
+        """(room, sensor) of motion sensors on for longer than stuck_after in a room the person is not in.
 
         In the person's own room a long on is normal (a radar while sitting). Without a room (away, unknown)
         nothing is reported: a pet or a guest is not a fault."""
         if self.room is None:
             return []
-        limit = self.settings.stuck_after if after is None else after
+        limit = self.settings.stuck_after
         return sorted(
             (room, sensor)
             for room, sensors in self._motion_on.items()
             if room != self.room
             for sensor, since in sensors.items()
             if now - since >= limit
+        )
+
+    def report_sensors(self, now: float) -> list[str]:
+        """Hanging sensors worth a repair issue: on for report_after, counted from when the person left the room.
+
+        A radar that was on for hours while the person sat next to it does not hang the moment they step out."""
+        limit = self.settings.report_after
+        return sorted(
+            sensor
+            for room, sensor in self.stuck_sensors(now)
+            if now - max(self._motion_on[room][sensor], self._left.get(room, float("-inf"))) >= limit
         )
 
     def _busy(self, room: str, now: float) -> bool:
@@ -318,5 +331,7 @@ class RoomEngine:
     def _set(self, room: str | None, now: float, reason: str, via: tuple[str, ...] = ()) -> None:
         if room != self.room:
             self.previous = self.room
+            if self.room is not None:
+                self._left[self.room] = now
         self.room, self.since, self.reason, self.via = room, now, reason, via
         self.candidate = None

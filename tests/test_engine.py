@@ -251,8 +251,8 @@ def test_stuck_sensor_elsewhere_is_reported_and_ignored():
     eng.activity("toilet", 10, "pir")
     assert eng.stuck_sensors(1799) == []
     assert eng.stuck_sensors(1800) == [("hall", "pir")]
-    assert eng.stuck_sensors(10799, eng.settings.report_after) == []
-    assert eng.stuck_sensors(10800, eng.settings.report_after) == [("hall", "pir")]
+    assert eng.report_sensors(10809) == []  # the repair issue counts from leaving the hall at 10
+    assert eng.report_sensors(10810) == ["pir"]
     eng.activity("office", 2000, "radar")  # the hanging hall pir is no stepping stone any more
     assert eng.room == "toilet"
 
@@ -270,6 +270,20 @@ def test_away_before_any_room():
     e.home(False, 0)
     e.tick(130)
     assert (e.room, e.reason) == (None, "away")
+
+
+def test_report_counts_from_leaving_the_room():
+    eng = engine_in("office")
+    eng.motion("office", "radar", True, 0)  # on for hours while the person sits there
+    eng.motion("hall", "pir", True, 11000)
+    assert eng.room == "hall" and eng.stuck_sensors(11001) == [("office", "radar")]
+    assert eng.report_sensors(11001) == []  # stepping out does not make it hang
+    eng.motion("hall", "pir", False, 11010)
+    assert eng.report_sensors(21799) == [] and eng.report_sensors(21800) == ["radar"]
+    eng.activity("office", 21900, "door")  # back in the room: presence explains the on
+    assert eng.room == "office" and eng.report_sensors(21901) == []
+    eng.motion("hall", "pir", True, 22000)
+    assert eng.room == "hall" and eng.report_sensors(22001) == [] and eng.report_sensors(32800) == ["radar"]
 
 
 def test_no_stuck_report_while_away():

@@ -34,8 +34,8 @@ deshalb ein `for:`.
   oder ihr Melder noch an ist. Ausnahme: In den ersten 45 s nach einem Wechsel zählt der Raum, aus dem man kam,
   nicht über einen Melder, der nur noch vom Hinweg an ist. So holt ein nachlaufender Radar niemanden zurück.
 - **Hängende Melder:** Ein Melder, der länger als 30 min an ist, während die Person woanders ist, gilt als hängend.
-  Er hält seinen Raum nicht mehr belegt und steht im Attribut `stuck_sensors`; nach 3 Stunden kommt ein Hinweis unter Reparaturen, der
-  bleibt, bis der Melder ausgeht. Im eigenen Raum ist langes An Anwesenheit (Radar beim Sitzen). Ist die Person weg, wird nichts Neues
+  Er hält seinen Raum nicht mehr belegt und steht im Attribut `stuck_sensors`; 3 Stunden nach dem Verlassen des Raums kommt ein Hinweis unter Reparaturen,
+  bis der Melder ausgeht oder die Person den Raum wieder betritt. Im eigenen Raum ist langes An Anwesenheit (Radar beim Sitzen). Ist die Person weg, wird nichts Neues
   gemeldet (Haustier, Besuch).
 - **Kandidat:** Bewegung in einem nicht erreichbaren Raum wird zum Kandidaten. Er gilt erst, wenn binnen 180 s ein
   zweiter, unabhängiger Hinweis kommt: ein anderer Melder dort, Bewegung nebenan oder das Telefon-Signal des
