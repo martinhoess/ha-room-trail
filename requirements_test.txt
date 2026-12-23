@@ -1,1 +1,2 @@
 pytest-homeassistant==2026.12.2
+habluetooth==7.2.1  # the pin of Home Assistant 2026.12.2; newer releases break the fixtures of the test plugin

@@ -82,9 +82,13 @@ async def test_stuck_sensor_issue(hass: HomeAssistant, entry: MockConfigEntry, c
     clock.now = 1001 + 1800
     entry.runtime_data._on_tick(None)
     await hass.async_block_till_done()
+    assert hass.states.get(ROOM).attributes["stuck_sensors"] == ["binary_sensor.office_radar"]
+    assert not ir.async_get(hass).issues  # skipped after 30 min, the repair issue waits for report_after
+    clock.now = 1001 + 10800
+    entry.runtime_data._on_tick(None)
+    await hass.async_block_till_done()
     issues = ir.async_get(hass).issues
     assert (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar") in issues
-    assert hass.states.get(ROOM).attributes["stuck_sensors"] == ["binary_sensor.office_radar"]
     assert await hass.config_entries.async_unload(entry.entry_id)  # unloading while the issue is open removes it
     await hass.async_block_till_done()
     assert (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar") not in ir.async_get(hass).issues
@@ -92,6 +96,27 @@ async def test_stuck_sensor_issue(hass: HomeAssistant, entry: MockConfigEntry, c
     await hass.async_block_till_done()
     await _set(hass, clock, "binary_sensor.office_radar", "off", 3000)
     assert (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar") not in ir.async_get(hass).issues
+
+
+async def test_stuck_sensor_issue_stays_until_the_sensor_turns_off(
+    hass: HomeAssistant, entry: MockConfigEntry, clock: Clock
+) -> None:
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
+    await _set(hass, clock, "binary_sensor.hall_pir", "on", 1100)
+    await _set(hass, clock, "binary_sensor.living_door", "on", 1120)
+    clock.now = 1001 + 10800
+    entry.runtime_data._on_tick(None)
+    issue = (DOMAIN, f"stuck_{entry.entry_id}_binary_sensor.office_radar")
+    assert issue in ir.async_get(hass).issues
+    await _set(hass, clock, PERSON, "not_home", 12000)  # leaving home repairs nothing
+    clock.now = 12200
+    entry.runtime_data._on_tick(None)
+    await hass.async_block_till_done()
+    assert hass.states.get(ROOM).state == "not_home" and hass.states.get(ROOM).attributes["stuck_sensors"] == []
+    assert issue in ir.async_get(hass).issues
+    await _set(hass, clock, "binary_sensor.office_radar", "off", 12300)
+    assert issue not in ir.async_get(hass).issues
 
 
 async def test_bluetooth_scanner_is_a_phone_signal(hass: HomeAssistant, areas: None, clock: Clock) -> None:

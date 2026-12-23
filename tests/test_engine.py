@@ -251,6 +251,8 @@ def test_stuck_sensor_elsewhere_is_reported_and_ignored():
     eng.activity("toilet", 10, "pir")
     assert eng.stuck_sensors(1799) == []
     assert eng.stuck_sensors(1800) == [("hall", "pir")]
+    assert eng.stuck_sensors(10799, eng.settings.report_after) == []
+    assert eng.stuck_sensors(10800, eng.settings.report_after) == [("hall", "pir")]
     eng.activity("office", 2000, "radar")  # the hanging hall pir is no stepping stone any more
     assert eng.room == "toilet"
 

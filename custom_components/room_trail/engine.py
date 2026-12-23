@@ -34,6 +34,7 @@ class Settings:
     away_delay: float = 120.0
     trailing_block: float = 45.0  # the room just left may echo for this long (radar fading time)
     stuck_after: float = 1800.0  # on this long while the person is elsewhere: the sensor hangs
+    report_after: float = 10800.0  # hanging this long is worth a repair issue; battery PIRs often lose an off for a while
 
 
 @dataclass
@@ -99,6 +100,10 @@ class RoomEngine:
             self._phone_on.setdefault(room, set()).add(sensor)
         else:
             self._motion_on.setdefault(room, {}).setdefault(sensor, since)
+
+    def is_on(self, sensor: str) -> bool:
+        """The motion sensor counts as on, hanging or not."""
+        return any(sensor in sensors for sensors in self._motion_on.values())
 
     def forget(self, sensor: str) -> None:
         """A sensor became unavailable or unknown: drop it without counting anything."""
@@ -276,14 +281,14 @@ class RoomEngine:
             and now - self._away_since >= self.settings.away_delay
         )
 
-    def stuck_sensors(self, now: float) -> list[tuple[str, str]]:
-        """(room, sensor) of motion sensors on for longer than stuck_after in a room the person is not in.
+    def stuck_sensors(self, now: float, after: float | None = None) -> list[tuple[str, str]]:
+        """(room, sensor) of motion sensors on for longer than after (default stuck_after) in a room the person is not in.
 
         In the person's own room a long on is normal (a radar while sitting). Without a room (away, unknown)
         nothing is reported: a pet or a guest is not a fault."""
         if self.room is None:
             return []
-        limit = self.settings.stuck_after
+        limit = self.settings.stuck_after if after is None else after
         return sorted(
             (room, sensor)
             for room, sensors in self._motion_on.items()

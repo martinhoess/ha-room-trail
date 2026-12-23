@@ -94,14 +94,17 @@ Eintrag fest, der Tracker lässt sich nachträglich ändern.
 - Beleg: `tests/test_config_flow.py::test_reconfigure_adds_tracker_keeps_person`
 
 ### Requirement: Hängende Melder als Reparatur-Hinweis
-Meldet der Kern einen hängenden Melder, legt die Hülle einen Reparatur-Hinweis je Melder an und nennt ihn im
-Attribut `stuck_sensors`. Geht der Melder aus, verschwindet der Hinweis. Ohne Raum (weg oder noch unbekannt) meldet
+Meldet der Kern einen hängenden Melder, nennt die Hülle ihn im Attribut `stuck_sensors`. Hängt er länger als
+`report_after` (Standard 3 h), legt sie einen Reparatur-Hinweis je Melder an: Batterie-Melder verlieren öfter ein
+Aus, und der Kern übergeht sie ohnehin. Ein angelegter Hinweis bleibt, bis der Melder ausgeht oder nicht mehr
+erreichbar ist, auch wenn die Person seinen Raum betritt oder das Haus verlässt. Ohne Raum (weg oder noch unbekannt) meldet
 der Kern nichts, weil dann ein Haustier oder Besuch der Grund sein kann.
 
 #### Scenario: Radar bleibt nach dem Gehen an
-- **WHEN** der Büro-Radar 30 min an ist, während die Person im Wohnzimmer ist, und später ausgeht
-- **THEN** gibt es erst einen Hinweis `stuck_<eintrag>_<melder>`, nach dem Aus keinen mehr
-- Beleg: `tests/test_init.py::test_stuck_sensor_issue`
+- **WHEN** der Büro-Radar an bleibt, während die Person im Wohnzimmer ist, und später ausgeht
+- **THEN** steht er nach 30 min in `stuck_sensors`, nach 3 h gibt es den Hinweis `stuck_<eintrag>_<melder>`, nach
+  dem Aus keinen mehr
+- Beleg: `tests/test_init.py::test_stuck_sensor_issue`, `test_stuck_sensor_issue_stays_until_the_sensor_turns_off`
 
 ### Requirement: Mediaplayer je Raum
 Ein Raum SHALL Mediaplayer nennen können (Domain `media_player`), jeder gehört zu genau einem Raum. `playing` und `paused`

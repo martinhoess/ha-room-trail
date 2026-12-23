@@ -94,7 +94,7 @@
   "issues": {
     "stuck_sensor": {
       "title": "Sensor seems stuck",
-      "description": "{entity_id} has been on for over 30 minutes while the person is in another room. Room Trail ignores it until it turns off."
+      "description": "{entity_id} has been on for over 3 hours while the person is in another room. Room Trail ignores it until it turns off."
     }
   }
 }

@@ -94,7 +94,7 @@
   "issues": {
     "stuck_sensor": {
       "title": "Melder scheint zu hängen",
-      "description": "{entity_id} ist seit über 30 Minuten an, während die Person in einem anderen Raum ist. Room Trail übergeht ihn, bis er ausgeht."
+      "description": "{entity_id} ist seit über 3 Stunden an, während die Person in einem anderen Raum ist. Room Trail übergeht ihn, bis er ausgeht."
     }
   }
 }

@@ -239,7 +239,11 @@ class RoomTracker:
         if self.engine.room != before.room:
             self._changed = dt_util.utcnow()
         self.snapshot = self._snapshot()
-        self._report_stuck(set(self.snapshot.stuck))
+        eng = self.engine  # the attribute lists a sensor once the engine skips it, the repair issue comes later
+        stuck = {sensor for _, sensor in eng.stuck_sensors(monotonic(), eng.settings.report_after)}
+        # A reported sensor stays reported until it turns off: the person entering its room or leaving home repairs
+        # nothing, and whoever counts how long the issue stands would start over each time.
+        self._report_stuck(stuck | {sensor for sensor in self._reported if eng.is_on(sensor)})
         if self.snapshot != before:
             for listener in list(self._listeners):
                 listener()

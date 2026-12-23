@@ -9,7 +9,8 @@ Diese Datei sagt Prüf-Agents, was in diesem Repo gilt. Was hier nicht steht, wi
 uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt python -m pytest -q -p no:cacheprovider
 ```
 
-- Stand 2026-12-18: 58 grün (37 Kern, 21 HA-Hülle mit `pytest-homeassistant` 2026.12.2).
+- Stand 2026-12-23: 59 grün (37 Kern, 22 HA-Hülle mit `pytest-homeassistant` 2026.12.2). `requirements_test.txt` pinnt
+  `habluetooth` auf den Stand von Home Assistant 2026.12.2, sonst scheitern alle Tests schon in den Fixtures.
 - `hassfest` lokal (Beleg 2026-12-18: „Invalid integrations: 0“), Core-Skripte im Tag der Testversion, **ohne** den
   Ordner `homeassistant` der Core-Kopie (sonst verdeckt er das installierte Paket):
 
@@ -36,4 +37,4 @@ uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt p
   `manifest.json`.
 - Nach dem Einrichten mit Bluetooth-Tracker: Das Attribut `source` des Trackers muss als Verbindung `bluetooth` an einem
   der gewählten Scanner-Geräte stehen, sonst bekommt der Raum still kein Telefon-Signal.
-- Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.1 (2026-12-18); v0.1.0 kam über den Marketplace ohne Neustart, Updates brauchen einen.
+- Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.2 (Beleg 2026-12-23, Marketplace); v0.1.0 kam über den Marketplace ohne Neustart, Updates brauchen einen.
