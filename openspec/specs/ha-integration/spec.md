@@ -2,14 +2,27 @@
 
 ## Purpose
 
-TBD - created by archiving change add-ha-integration. Update Purpose after archive.
+Die Hülle bringt den Kern nach Home Assistant: Einrichtung je Person und Raum im Dialog, Zustände der Melder in den
+Kern, ein Sensor „Raum“ und je Raum ein Belegt-Sensor, dazu Reparatur-Hinweise für hängende und fehlende Melder.
 
 ## Requirements
 
 ### Requirement: Einrichtung je Person und Raum
 Ein Eintrag gehört zu genau einer Person. Jeder Raum ist ein Untereintrag mit einem Bereich, der in diesem Eintrag nur
-einmal vorkommt. Ein Raum kann sich nicht selbst als Nachbarn haben. Ändern sich die Räume, lädt der Eintrag neu und
-der Kern beginnt ohne Raum.
+einmal vorkommt. Ein Raum kann sich nicht selbst als Nachbarn haben. Jede Entität gehört zu genau einem Raum und hat
+dort genau eine Rolle (Melder, Tür, Telefon oder Mediaplayer); der Dialog prüft das über alle Felder. Ein neuer
+Belegt-Sensor bekommt die ID `binary_sensor.<person>_room_<bereichs-id>`, damit alle Räume einen gemeinsamen Präfix
+haben; bestehende Sensoren behalten ihre ID. Ändern sich die Räume, lädt der Eintrag neu und der Kern beginnt ohne Raum.
+
+#### Scenario: Melder in zweiter Rolle
+- **WHEN** der Flur-Melder im Bad als Türkontakt eingetragen wird; oder derselbe Sensor im Bad als Melder und als Telefon
+- **THEN** meldet der Dialog `used_in_other_room` am Feld Türkontakte, beziehungsweise `used_twice` am Feld Telefon
+- Beleg: `tests/test_config_flow.py::test_sensor_in_two_rooms_refused_and_area_rename_followed`
+
+#### Scenario: Vorhandener Belegt-Sensor
+- **WHEN** der Belegt-Sensor eines Raums schon mit eigener ID im Register steht
+- **THEN** behält er sie
+- Beleg: `tests/test_init.py::test_existing_occupancy_sensor_keeps_its_id`
 
 #### Scenario: Person doppelt
 - **WHEN** für dieselbe Person ein zweiter Eintrag angelegt wird
@@ -37,7 +50,21 @@ setzt der erste, der sich mit `on` zurückmeldet, den ersten Raum. Ausnahme Batt
 solche PIRs senden nur bei Bewegung und gelten dazwischen als nicht verfügbar. Radar- und Präsenzmelder (`occupancy`,
 `presence`) schlafen nicht und bleiben bei der Regel oben. Ein
 Türkontakt zählt bei jedem Wechsel zwischen zwei gültigen Zuständen als Bewegung, die Rückkehr aus `unavailable`
-nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Takt des Kerns.
+nicht. Die Person schaltet zwischen zuhause und abwesend. Ist sie beim Start abwesend oder taucht ihre Entität erst
+später als abwesend auf, gilt das sofort, ohne die Frist fürs Weggehen: Ein eingeschalteter Melder setzt dann keinen
+Raum. Alle 5 s läuft der Takt des Kerns.
+
+#### Scenario: Neuladen, während niemand zuhause ist
+- **WHEN** die Person `not_home` ist, ein Küchen-Melder an ist und der Eintrag startet; oder die Person-Entität erst
+  nach dem Start mit `not_home` auftaucht
+- **THEN** zeigt der Sensor „Raum“ sofort `not_home`, der Belegt-Sensor der Küche ist aus
+- Beleg: `tests/test_init.py::test_away_at_setup_with_a_sensor_on_sets_no_room`, `test_person_turning_up_late_as_not_home`
+
+#### Scenario: Kurzer Aussetzer, Tür meldet sich offen zurück
+- **WHEN** ein Melder der Klasse `motion` nach 2 min `unavailable` mit `on` zurückkommt; oder ein Türkontakt aus
+  `unavailable` mit `on`
+- **THEN** ändert sich der Raum nicht
+- Beleg: `tests/test_init.py::test_short_outage_of_a_pir_is_no_step`, `test_door_back_from_unavailable_open_is_no_move`
 
 #### Scenario: Melder kommt nach dem Start mit on, hängender Melder beim Start
 - **WHEN** nach dem Einrichten der Büro-Radar von `unavailable` auf `on` geht; oder beim Start der Büro-Radar seit
@@ -76,11 +103,28 @@ nicht. Die Person schaltet zwischen zuhause und abwesend. Alle 5 s läuft der Ta
 - **THEN** zeigt der Sensor „Raum“ `not_home`
 - Beleg: `tests/test_init.py::test_not_home`
 
+### Requirement: Umbenannte und fehlende Entitäten
+Bekommt eine beobachtete Entität (Melder, Tür, Telefon-Knoten, Mediaplayer, Person, Bluetooth-Tracker) eine neue ID,
+SHALL der Eintrag die neue ID übernehmen und neu laden. Gibt es eine beobachtete Entität nicht mehr (kein Zustand und
+kein Registereintrag), SHALL ein Reparatur-Hinweis `missing_<eintrag>` sie nennen, geprüft nach dem Start von Home
+Assistant, wenn ein Zustand verschwindet oder wiederkommt und wenn ein Registereintrag gelöscht wird. Sonst fiele ihr Raum still aus.
+
+#### Scenario: Flur-Melder wird umbenannt, Fernseher fehlt
+- **WHEN** der Flur-Melder im Register eine neue ID bekommt und der eingetragene Mediaplayer nicht existiert
+- **THEN** steht die neue ID im Raum-Untereintrag und setzt den Raum, und der Hinweis nennt den Mediaplayer, bis es ihn gibt
+- Beleg: `tests/test_init.py::test_renamed_entity_is_followed_and_a_missing_one_reported`
+
 ### Requirement: Telefon über Bluetooth-Scanner
 Hat der Eintrag einen Bluetooth-Tracker, gilt sein Attribut `source` als Telefon-Signal des Raums, dem dieser
 Scanner zugeordnet ist, solange der Tracker `home` ist. Wechselt der Scanner, verliert der alte Raum das Signal.
-Wie jedes Telefon-Signal bestätigt es nur und versetzt die Person nie durch eine Wand. Die Person bleibt im
-Eintrag fest, der Tracker lässt sich nachträglich ändern.
+Wie jedes Telefon-Signal zählt es in einem erreichbaren Raum wie Bewegung und versetzt die Person nie durch eine
+Wand. Beim Start ist der Scanner-Raum nur „Telefon ist dort“ und kein Schritt, wie bei jedem Telefon-Knoten. Die
+Person bleibt im Eintrag fest, der Tracker lässt sich nachträglich ändern.
+
+#### Scenario: Neuladen, Telefon hängt am Scanner nebenan
+- **WHEN** der Eintrag startet, der Küchen-Melder an ist und der Tracker den Scanner im Wohnzimmer nennt
+- **THEN** ist der Raum die Küche
+- Beleg: `tests/test_init.py::test_bluetooth_tracker_at_start_is_no_step`
 
 #### Scenario: Scanner wechselt
 - **WHEN** das Telefon zuerst am Küchen-Scanner hängt, während die Person im Büro ist, dann nach dem Flur am

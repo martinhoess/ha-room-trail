@@ -31,9 +31,9 @@ deshalb ein `for:`.
 
 - **Betreten:** Bewegung oder Türwechsel in einem Nachbarraum übernimmt den Raum sofort. Ein entfernter Raum
   zählt, wenn die Räume dazwischen seit dem Betreten des aktuellen Raums und in den letzten 120 s Bewegung hatten
-  oder ihr Melder noch an ist. Ausnahme: In den ersten 45 s nach einem Wechsel zählt der Raum, aus dem man kam,
+  oder ihr Melder noch an ist. Ausnahme: Ein Raum, den man vor weniger als 45 s verlassen hat, zählt
   nicht über einen Melder, der nur noch vom Hinweg an ist. So holt ein nachlaufender Radar niemanden zurück.
-- **Hängende Melder:** Ein Melder, der länger als 30 min an ist, während die Person woanders ist, gilt als hängend.
+- **Hängende Melder:** Ein Melder, der länger als 30 min an ist, während die Person woanders ist, gilt als hängend (gezählt ab dem Verlassen seines Raums).
   Er hält seinen Raum nicht mehr belegt und steht im Attribut `stuck_sensors`; 3 Stunden nach dem Verlassen des Raums kommt ein Hinweis unter Reparaturen,
   bis der Melder ausgeht oder die Person den Raum wieder betritt. Im eigenen Raum ist langes An Anwesenheit (Radar beim Sitzen). Ist die Person weg, wird nichts Neues
   gemeldet (Haustier, Besuch).
@@ -59,11 +59,11 @@ verglichen mit den Phasen, in denen ein BLE-Raumsensor mindestens 10 min denselb
 
 | | Anteil |
 |---|---|
-| gleicher Raum | 92,3 % |
-| Durchgangs- oder Nebenraum | 6,3 % |
+| gleicher Raum | 95,5 % |
+| Durchgangs- oder Nebenraum | 3,1 % |
 | anderer Hauptraum | 1,4 % |
 
-Direkte Wechsel zwischen zwei Haupträumen ohne Zwischenraum: 7 in 28 Tagen, fast alle über einen noch belegten Flur. Der BLE-Sensor selbst sprang im selben
+Direkte Wechsel zwischen zwei Haupträumen ohne Zwischenraum: 5 in 28 Tagen. Der BLE-Sensor selbst sprang im selben
 Zeitraum über 1800-mal kurz durch eine Wand.
 
 ## Tests

@@ -9,7 +9,7 @@ Diese Datei sagt Prüf-Agents, was in diesem Repo gilt. Was hier nicht steht, wi
 uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt python -m pytest -q -p no:cacheprovider
 ```
 
-- Stand 2026-12-23: 60 grün (38 Kern, 22 HA-Hülle mit `pytest-homeassistant` 2026.12.2). `requirements_test.txt` pinnt
+- Stand 2026-12-23: 71 grün (41 Kern, 30 HA-Hülle mit `pytest-homeassistant` 2026.12.2). `requirements_test.txt` pinnt
   `habluetooth` auf den Stand von Home Assistant 2026.12.2, sonst scheitern alle Tests schon in den Fixtures.
 - `hassfest` lokal (Beleg 2026-12-18: „Invalid integrations: 0“), Core-Skripte im Tag der Testversion, **ohne** den
   Ordner `homeassistant` der Core-Kopie (sonst verdeckt er das installierte Paket):
@@ -24,7 +24,8 @@ uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt p
 - GitHub Actions (`.github/workflows/validate.yml`): hassfest, HACS-Prüfung (gilt auch für den Marketplace), pytest.
 - Nachrechnung (kein Pflichtlauf, braucht private Daten außerhalb des Repos):
   `python3 -I tools/replay.py <area_occupancy.db> <mapping.json>`. Beleg 2026-12-18: 92,3 % gleicher Raum,
-  1,4 % anderer Hauptraum, 7 direkte Wechsel zwischen Haupträumen. Die Nachrechnung verwirft Bewegungs-Intervalle über
+  1,4 % anderer Hauptraum, 7 direkte Wechsel zwischen Haupträumen. Beleg 2026-12-23 (v0.1.5, Verlauf bis 15.11.): 95,5 % gleicher Raum,
+  1,4 % anderer Hauptraum, 5 direkte Wechsel (v0.1.4 auf denselben Daten: 8). Die Nachrechnung verwirft Bewegungs-Intervalle über
   30 min ganz, die Engine erklärt einen Melder erst nach 30 min an, während die Person woanders ist, für hängend (`stuck_after`).
 
 ## Deploy (führt niemand automatisch aus)

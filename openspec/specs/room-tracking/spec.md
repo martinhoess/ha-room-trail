@@ -2,7 +2,8 @@
 
 ## Purpose
 
-TBD - created by archiving change add-room-engine. Update Purpose after archive.
+Der Kern bestimmt aus Bewegung, Türwechseln, Telefon-Signalen und dem Wegegraphen der Wohnung, in welchem Raum eine
+Person ist. Er kennt keine gelernten Werte und kein Home Assistant: Jede Entscheidung folgt einer Regel mit einem Grund.
 
 ## Requirements
 
@@ -11,10 +12,30 @@ TBD - created by archiving change add-room-engine. Update Purpose after archive.
 Die Engine SHALL eine Aktivität (Bewegung oder Türwechsel) in Raum X sofort als neuen Raum übernehmen, wenn X der
 aktuelle Raum ist, an ihn grenzt oder über Räume erreichbar ist, deren Aktivität innerhalb von `trail_window`
 (Standard 120 s) und nach dem Betreten des aktuellen Raums begann, oder deren Melder noch an ist. Jede steigende
-Flanke jedes Melders zählt. In den ersten `trailing_block` (Standard 45 s) nach einem Wechsel SHALL NOT der zuletzt
-verlassene Raum über einen Melder erreichbar sein, der nur noch vom Hinweg an ist. Ein Melder, der länger als
-`stuck_after` (Standard 30 min) an ist, während die Person in einem anderen Raum ist, gilt als hängend: Er SHALL NOT
-seinen Raum belegt halten, und `stuck_sensors()` SHALL ihn melden. `report_sensors()` SHALL davon nur die nennen, die seit dem Verlassen ihres Raums länger als `report_after` (Standard 3 h) an sind. Im eigenen Raum ist langes An Anwesenheit.
+Flanke jedes Melders zählt. Ein Raum, den die Person vor weniger als `trailing_block` (Standard 45 s) verlassen hat,
+SHALL NOT über einen Melder erreichbar sein, der nur noch vom Hinweg an ist; das gilt auch für den Raum zwei Schritte
+zurück (Büro, Flur, Schlafzimmer). Ein Melder, der länger als `stuck_after` (Standard 30 min) an ist, während die
+Person in einem anderen Raum ist, gilt als hängend: Er SHALL NOT seinen Raum belegt halten, und `stuck_sensors()` SHALL
+ihn melden. Gezählt wird ab dem Verlassen seines Raums, nicht ab dem Einschalten: Ein Radar, der beim Sitzen
+stundenlang an war, hängt nicht in dem Moment, in dem die Person hinausgeht. `report_sensors()` SHALL davon nur die
+nennen, die so länger als `report_after` (Standard 3 h) an sind. Im eigenen Raum ist langes An Anwesenheit.
+
+#### Scenario: Radar flattert hinter der Person
+- **WHEN** die Person vom Büro über den Flur ins Schlafzimmer geht, der Flur-Melder noch an ist und der Büro-Radar
+  20 s später noch einmal auslöst
+- **THEN** bleibt der Raum Schlafzimmer, das Büro ist nur Kandidat; 60 s nach dem Verlassen führt derselbe Weg zurück
+- Beleg: `tests/test_engine.py::test_echo_block_covers_the_room_two_steps_back`
+
+#### Scenario: Weg über einen Raum, dessen Bewegung zu alt ist
+- **WHEN** der Flur vor 50 s Bewegung hatte und das Büro auslöst; oder vor 130 s
+- **THEN** wird das Büro der Raum; im zweiten Fall nur Kandidat
+- Beleg: `tests/test_engine.py::test_stepping_stone_needs_activity_within_the_trail_window`
+
+#### Scenario: Radar im Durchgangsraum ist seit Stunden an
+- **WHEN** die Person nach zwei Stunden im Wohnzimmer in die Küche geht und durch das Wohnzimmer zurück in den Flur,
+  ohne dass der Wohnzimmer-Radar ausging
+- **THEN** wird der Flur der Raum, über das Wohnzimmer
+- Beleg: `tests/test_engine.py::test_radar_on_for_hours_still_bridges_right_after_leaving`
 
 #### Scenario: Kurzer Abstecher ins Schlafzimmer
 

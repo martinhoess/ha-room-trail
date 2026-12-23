@@ -6,6 +6,7 @@ from homeassistant.components.binary_sensor import BinarySensorDeviceClass, Bina
 from homeassistant.config_entries import ConfigSubentry
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.util import slugify
 
 from . import RoomTrailConfigEntry
 from .const import CONF_AREA, SUBENTRY_ROOM
@@ -28,6 +29,8 @@ class RoomOccupancy(RoomTrailEntity, BinarySensorEntity):
         self._area: str = sub.data[CONF_AREA]
         super().__init__(entry, f"occupancy_{self._area}")
         self._attr_name = sub.title
+        # the id a new sensor gets: one prefix for all rooms and the area id, not whatever the area is called
+        self.entity_id = f"binary_sensor.{slugify(entry.title)}_room_{slugify(self._area)}"
 
     @property
     def is_on(self) -> bool:

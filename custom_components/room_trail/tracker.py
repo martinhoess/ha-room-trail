@@ -10,11 +10,13 @@ from datetime import datetime, timedelta
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.media_player import MediaPlayerState
 from homeassistant.const import STATE_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
-from homeassistant.core import CALLBACK_TYPE, Event, EventStateChangedData, HomeAssistant, State, callback
+from homeassistant.core import CALLBACK_TYPE, CoreState, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
 from homeassistant.helpers.event import async_track_state_change_event, async_track_time_interval
+from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from .const import (
@@ -23,6 +25,7 @@ from .const import (
     CONF_MEDIA,
     CONF_MOTION,
     CONF_NEIGHBORS,
+    ENTITY_KEYS,
     CONF_PERSON,
     CONF_PHONES,
     CONF_SCANNERS,
@@ -68,7 +71,7 @@ class RoomTracker:
         self.areas = sorted(self.engine.neighbors)  # every room of the graph, also neighbours without sensors
         self._kind: dict[str, tuple[str, str]] = {}  # entity_id -> (kind, area)
         for room in rooms:
-            for kind in (CONF_MOTION, CONF_DOORS, CONF_PHONES, CONF_MEDIA):
+            for kind in ENTITY_KEYS:
                 for entity_id in room.get(kind, []):
                     self._kind[entity_id] = (kind, room[CONF_AREA])
         # Bluetooth tracker (Private BLE Device): its 'source' attribute names the nearest scanner.
@@ -82,6 +85,7 @@ class RoomTracker:
                         if kind in (dr.CONNECTION_BLUETOOTH, dr.CONNECTION_NETWORK_MAC):
                             self._scanner_room[address.upper()] = room[CONF_AREA]
         self._bt_room: str | None = None
+        self.watched = [*self._kind, self.person, *([phone_tracker] if phone_tracker else [])]
         self._listeners: list[Callable[[], None]] = []
         self._changed: datetime | None = None
         self._reported: set[str] = set()
@@ -94,8 +98,12 @@ class RoomTracker:
         """Read the current states, then follow changes. Returns the stop callback."""
         now = monotonic()
         person = self.hass.states.get(self.person)
-        if person is not None and person.state not in GONE:
-            self.engine.home(person.state == STATE_HOME, now)
+        away = person is not None and person.state not in GONE and person.state != STATE_HOME
+        self._person_seen = person is not None and person.state not in GONE
+        if away:  # away since before the start: no away_delay, and no sensor sets a first room
+            self.engine.home(False, now - self.engine.settings.away_delay)
+        elif self._person_seen:
+            self.engine.home(True, now)
         # Sensors already on: the newest one that does not look stuck sets the first room (the newest at all if every
         # one is old, like a radar at the desk before a reload); the others only count as on.
         utc = dt_util.utcnow()
@@ -108,7 +116,8 @@ class RoomTracker:
         }
         motion = [e for e in on if self._kind[e][0] == CONF_MOTION]  # a phone signal never sets a room
         fresh = [e for e in motion if now - on[e] < self.engine.settings.stuck_after]
-        first = max(fresh or motion, key=on.__getitem__, default=None)
+        # away: no first room, not even one the tick would clear again; leaving it would make a hanging sensor look fresh
+        first = None if away else max(fresh or motion, key=on.__getitem__, default=None)
         for entity_id, since in on.items():
             if entity_id != first:
                 kind, area = self._kind[entity_id]
@@ -118,13 +127,16 @@ class RoomTracker:
         for entity_id, (kind, area) in self._kind.items():
             if kind == CONF_MEDIA and (s := self.hass.states.get(entity_id)) is not None and s.state in PLAYING:
                 self.engine.media(area, entity_id, True)
-        watched = [*self._kind, self.person]
-        if self.phone_tracker:
-            watched.append(self.phone_tracker)
-            self._on_bt(self.hass.states.get(self.phone_tracker), now)
+        if self.phone_tracker:  # where the phone already is: a signal that is on, not a fresh edge
+            self._bt_room = self._scanner_of(self.hass.states.get(self.phone_tracker))
+            if self._bt_room is not None:
+                self.engine.seen_on(self._bt_room, self.phone_tracker, now, True)
+        if away:
+            self.engine.tick(now)
         unsubs = [
-            async_track_state_change_event(self.hass, watched, self._on_state),
+            async_track_state_change_event(self.hass, self.watched, self._on_state),
             async_track_time_interval(self.hass, self._on_tick, timedelta(seconds=TICK_SECONDS)),
+            async_at_started(self.hass, self.report_missing),  # not before every integration had its turn
         ]
         self._publish()
 
@@ -134,6 +146,7 @@ class RoomTracker:
                 unsub()
             for entity_id in self._reported:
                 ir.async_delete_issue(self.hass, DOMAIN, self._issue_id(entity_id))
+            ir.async_delete_issue(self.hass, DOMAIN, f"missing_{self.entry_id}")
 
         return stop
 
@@ -156,9 +169,17 @@ class RoomTracker:
         new: State | None = event.data["new_state"]
         old: State | None = event.data["old_state"]
         now = monotonic()
+        # an entity went away or is back; during startup async_at_started does the check
+        if (new is None or old is None) and self.hass.state is CoreState.running:
+            self.report_missing()
         if entity_id == self.person:
             if new is not None and new.state not in GONE:
-                self.engine.home(new.state == STATE_HOME, now)
+                # turning up as not home for the first time since the start is no leaving: no away_delay. Later an
+                # unknown in between changes nothing, zones flap and away_delay is there for that.
+                late = new.state != STATE_HOME and not self._person_seen
+                self._person_seen = True
+                self.engine.home(new.state == STATE_HOME, now - self.engine.settings.away_delay if late else now)
+                self.engine.tick(now)
             self._publish()
             return
         if entity_id == self.phone_tracker:
@@ -205,11 +226,34 @@ class RoomTracker:
         else:
             self.engine.seen_on(area, entity_id, since, phone)
 
+    @callback
+    def report_missing(self, _: HomeAssistant | None = None) -> None:
+        """A watched entity that neither has a state nor is registered was deleted: without a repair issue its room
+        would just fall silent."""
+        registry = er.async_get(self.hass)
+        missing = sorted(e for e in self.watched if self.hass.states.get(e) is None and registry.async_get(e) is None)
+        if missing:
+            ir.async_create_issue(
+                self.hass,
+                DOMAIN,
+                f"missing_{self.entry_id}",
+                is_fixable=False,
+                severity=ir.IssueSeverity.WARNING,
+                translation_key="missing_entity",
+                translation_placeholders={"entities": ", ".join(missing)},
+            )
+        else:
+            ir.async_delete_issue(self.hass, DOMAIN, f"missing_{self.entry_id}")
+
+    def _scanner_of(self, state: State | None) -> str | None:
+        """The room whose scanner hears the phone best."""
+        if state is None or state.state != STATE_HOME:
+            return None
+        return self._scanner_room.get(str(state.attributes.get("source", "")).upper())
+
     def _on_bt(self, state: State | None, now: float) -> None:
         """The room whose scanner hears the phone best gets the phone signal, the one before loses it."""
-        room = None
-        if state is not None and state.state == STATE_HOME:
-            room = self._scanner_room.get(str(state.attributes.get("source", "")).upper())
+        room = self._scanner_of(state)
         if room == self._bt_room:
             return
         assert self.phone_tracker is not None

@@ -37,6 +37,7 @@ from .const import (
     CONF_PHONE_TRACKER,
     CONF_PHONES,
     CONF_SCANNERS,
+    ENTITY_KEYS,
     DOMAIN,
     SUBENTRY_ROOM,
 )
@@ -127,10 +128,18 @@ class RoomSubentryFlow(ConfigSubentryFlow):
             others = [sub for sub in self._get_entry().subentries.values() if sub is not current]
             if any(sub.unique_id == area for sub in others):
                 errors[CONF_AREA] = "already_configured"
-            for key in (CONF_MOTION, CONF_DOORS, CONF_PHONES, CONF_SCANNERS, CONF_MEDIA):
-                # one sensor, one room: the tracker maps each entity (and scanner) to a single area
-                if set(user_input.get(key, [])) & {e for sub in others for e in sub.data.get(key, [])}:
+            # one sensor, one room, one role: the tracker maps each entity (and scanner) to a single area and kind
+            taken = {e for sub in others for key in ENTITY_KEYS for e in sub.data.get(key, [])}
+            seen: set[str] = set()
+            for key in ENTITY_KEYS:
+                own = set(user_input.get(key, []))
+                if own & taken:
                     errors[key] = "used_in_other_room"
+                elif own & seen:
+                    errors[key] = "used_twice"
+                seen |= own
+            if set(user_input.get(CONF_SCANNERS, [])) & {e for sub in others for e in sub.data.get(CONF_SCANNERS, [])}:
+                errors[CONF_SCANNERS] = "used_in_other_room"
             if not errors:
                 entry = ar.async_get(self.hass).async_get_area(area)
                 title = entry.name if entry else area

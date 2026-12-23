@@ -46,7 +46,7 @@ async def test_room_subentry(hass: HomeAssistant, entry: MockConfigEntry) -> Non
     )
     assert result["type"] is FlowResultType.CREATE_ENTRY
     await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.alex_bath") is not None
+    assert hass.states.get("binary_sensor.alex_room_bath") is not None
 
     result = await entry.start_subentry_reconfigure_flow(hass, sub.subentry_id)
     result = await hass.config_entries.subentries.async_configure(
@@ -62,12 +62,12 @@ async def test_removed_room_drops_its_sensor(hass: HomeAssistant, entry: MockCon
     hass.states.async_set(PERSON, "home")
     assert await hass.config_entries.async_setup(entry.entry_id)
     await hass.async_block_till_done()
-    assert hass.states.get("binary_sensor.alex_kitchen") is not None
+    assert hass.states.get("binary_sensor.alex_room_kitchen") is not None
     sub = next(s for s in entry.subentries.values() if s.unique_id == "kitchen")
     assert hass.config_entries.async_remove_subentry(entry, sub.subentry_id)
     await hass.async_block_till_done()
-    assert er.async_get(hass).async_get("binary_sensor.alex_kitchen") is None
-    assert hass.states.get("binary_sensor.alex_office") is not None
+    assert er.async_get(hass).async_get("binary_sensor.alex_room_kitchen") is None
+    assert hass.states.get("binary_sensor.alex_room_office") is not None
 
 
 async def test_reconfigure_adds_tracker_keeps_person(hass: HomeAssistant, entry: MockConfigEntry) -> None:
@@ -100,6 +100,15 @@ async def test_sensor_in_two_rooms_refused_and_area_rename_followed(
         result["flow_id"], {"area": "bath", "neighbors": [], "media": ["media_player.living_tv"]}
     )
     assert result["errors"] == {"media": "used_in_other_room"}
+    result = await hass.config_entries.subentries.async_configure(  # the hall's motion sensor as a door of the bath
+        result["flow_id"], {"area": "bath", "neighbors": [], "doors": ["binary_sensor.hall_pir"]}
+    )
+    assert result["errors"] == {"doors": "used_in_other_room"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"],
+        {"area": "bath", "neighbors": [], "motion": ["binary_sensor.bath_pir"], "phones": ["binary_sensor.bath_pir"]},
+    )
+    assert result["errors"] == {"phones": "used_twice"}
 
     # kitchen moves to the bath area: living named kitchen as neighbour and now names bath
     ar.async_get(hass).async_create("Bath")

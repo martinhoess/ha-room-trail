@@ -40,7 +40,8 @@
       },
       "error": {
         "already_configured": "Dieser Bereich ist schon ein Raum.",
-        "used_in_other_room": "Steht schon bei einem anderen Raum. Jeder Melder gehört zu genau einem Raum."
+        "used_in_other_room": "Steht schon bei einem anderen Raum. Jeder Melder gehört zu genau einem Raum.",
+        "used_twice": "Steht bei diesem Raum schon in einem anderen Feld. Jeder Melder hat genau eine Rolle."
       },
       "step": {
         "user": {
@@ -95,6 +96,10 @@
     "stuck_sensor": {
       "title": "Melder scheint zu hängen",
       "description": "{entity_id} ist seit über 3 Stunden an, während die Person in einem anderen Raum ist. Room Trail übergeht ihn, bis er ausgeht."
+    },
+    "missing_entity": {
+      "title": "Beobachtete Entität fehlt",
+      "description": "Diese Entitäten gibt es nicht mehr: {entities}. Ihr Raum bekommt von ihnen keine Signale. Trage im Raum die neue Entität ein oder nimm die alte heraus."
     }
   }
 }

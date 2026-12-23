@@ -14,8 +14,8 @@ CONF_PHONES: Final = "phones"
 CONF_PHONE_TRACKER: Final = "phone_tracker"
 CONF_SCANNERS: Final = "scanners"
 CONF_MEDIA: Final = "media"
+ENTITY_KEYS: Final = (CONF_MOTION, CONF_DOORS, CONF_PHONES, CONF_MEDIA)  # the fields of a room that hold entity ids
 
-STATE_NOT_HOME: Final = "not_home"
 TICK_SECONDS: Final = 5
 # Battery motion sensors that only talk on motion drop to unavailable in between; back with on after this long is motion.
 ASLEEP_SECONDS: Final = 300

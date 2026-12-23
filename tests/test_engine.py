@@ -43,6 +43,36 @@ def test_chain_of_neighbours():
     assert eng.room == "office"
 
 
+def test_echo_block_covers_the_room_two_steps_back():
+    eng = engine_in("office")
+    eng.motion("hall", "pir", True, 100)
+    eng.motion("bedroom", "pir", True, 110)
+    eng.motion("office", "radar", True, 130)  # the hall pir is still on from the way in, the radar echoes
+    assert eng.room == "bedroom" and eng.candidate is not None and eng.candidate.room == "office"
+    eng.motion("office", "radar", False, 135)
+    eng.motion("office", "radar", True, 160)  # 60 s after leaving the office the block is over: a real way back
+    assert eng.room == "office"
+
+
+def test_stepping_stone_needs_activity_within_the_trail_window():
+    eng = engine_in("bedroom")
+    eng.motion("bedroom", "pir", True, 0)  # stays on: the bedroom is busy
+    eng.media("bedroom", "tv", True)  # anchored: the walk through the hall moves nobody
+    eng.motion("hall", "pir", True, 100)
+    eng.motion("hall", "pir", False, 105)
+    eng.media("bedroom", "tv", False)
+    eng.motion("office", "radar", True, 150)  # hall stepped 50 s ago: reachable over it
+    assert eng.room == "office" and eng.via == ("hall",)
+    eng = engine_in("bedroom")
+    eng.motion("bedroom", "pir", True, 0)
+    eng.media("bedroom", "tv", True)
+    eng.motion("hall", "pir", True, 100)
+    eng.motion("hall", "pir", False, 105)
+    eng.media("bedroom", "tv", False)
+    eng.motion("office", "radar", True, 230)  # 130 s: outside trail_window, only a candidate
+    assert eng.room == "bedroom" and eng.candidate is not None and eng.candidate.room == "office"
+
+
 def test_way_in_is_not_way_out():
     eng = engine_in("office")
     eng.motion("hall", "pir", True, 100)
@@ -244,14 +274,23 @@ def test_long_on_in_own_room_is_presence():
     assert eng.room == "office" and eng.stuck_sensors(5030) == []
 
 
+def test_radar_on_for_hours_still_bridges_right_after_leaving():
+    eng = engine_in("living")
+    eng.motion("living", "radar", True, 0)  # sitting there for two hours
+    eng.motion("kitchen", "pir", True, 7200)
+    eng.motion("kitchen", "pir", False, 7210)
+    eng.motion("hall", "pir", True, 7260)  # back through the living room, its radar never went off
+    assert eng.room == "hall" and eng.via == ("living",)
+
+
 def test_stuck_sensor_elsewhere_is_reported_and_ignored():
     eng = engine_in("toilet")
     eng.motion("hall", "pir", True, 0)  # phantom that never goes off, person stays in the toilet
     assert eng.room == "hall"
     eng.activity("toilet", 10, "pir")
-    assert eng.stuck_sensors(1799) == []
-    assert eng.stuck_sensors(1800) == [("hall", "pir")]
-    assert eng.report_sensors(10809) == []  # the repair issue counts from leaving the hall at 10
+    assert eng.stuck_sensors(1809) == []  # counted from leaving the hall at 10
+    assert eng.stuck_sensors(1810) == [("hall", "pir")]
+    assert eng.report_sensors(10809) == []
     assert eng.report_sensors(10810) == ["pir"]
     eng.activity("office", 2000, "radar")  # the hanging hall pir is no stepping stone any more
     assert eng.room == "toilet"
@@ -276,8 +315,8 @@ def test_report_counts_from_leaving_the_room():
     eng = engine_in("office")
     eng.motion("office", "radar", True, 0)  # on for hours while the person sits there
     eng.motion("hall", "pir", True, 11000)
-    assert eng.room == "hall" and eng.stuck_sensors(11001) == [("office", "radar")]
-    assert eng.report_sensors(11001) == []  # stepping out does not make it hang
+    assert eng.room == "hall" and eng.stuck_sensors(11001) == []  # stepping out does not make it hang
+    assert eng.stuck_sensors(12800) == [("office", "radar")] and eng.report_sensors(12800) == []
     eng.motion("hall", "pir", False, 11010)
     assert eng.report_sensors(21799) == [] and eng.report_sensors(21800) == ["radar"]
     eng.activity("office", 21900, "door")  # back in the room: presence explains the on

@@ -40,7 +40,8 @@
       },
       "error": {
         "already_configured": "This area is already a room.",
-        "used_in_other_room": "Already used by another room. Each sensor belongs to exactly one room."
+        "used_in_other_room": "Already used by another room. Each sensor belongs to exactly one room.",
+        "used_twice": "Already in another field of this room. Each sensor has exactly one role."
       },
       "step": {
         "user": {
@@ -95,6 +96,10 @@
     "stuck_sensor": {
       "title": "Sensor seems stuck",
       "description": "{entity_id} has been on for over 3 hours while the person is in another room. Room Trail ignores it until it turns off."
+    },
+    "missing_entity": {
+      "title": "Watched entity is missing",
+      "description": "These entities no longer exist: {entities}. Their room gets no signals from them. Enter the new entity in the room or remove the old one."
     }
   }
 }

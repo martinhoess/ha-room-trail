@@ -8,7 +8,7 @@ context: |
 
   Projekt: Room Trail (Domain room_trail), eine Home-Assistant-Integration, die den Raum einer Person
   bestimmt. Grundlage sind Bewegungsmelder, Türkontakte und ein Wegegraph (welcher Raum an welchen grenzt).
-  Signale „Telefon in der Nähe“ (ESPHome-BLE-Knoten) bestätigen nur und dienen als Rückfall.
+  Signale „Telefon in der Nähe“ (ESPHome-BLE-Knoten) zählen in einem erreichbaren Raum wie Bewegung und dienen als Rückfall.
   Grundsatz: keine gelernten Werte, jede Entscheidung ist mit einer Regel und einem Grund erklärbar.
   Der Kern (engine.py) hängt nicht von Home Assistant ab und lässt sich mit alten Verläufen nachrechnen.
   Öffentliches Repo: keine echten Hosts, Namen, Entitäts-IDs aus dem Haus oder Zugänge.
