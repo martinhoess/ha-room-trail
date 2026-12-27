@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.media_player import MediaPlayerState
-from homeassistant.const import STATE_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, CoreState, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -31,6 +31,7 @@ from .const import (
     CONF_SCANNERS,
     DOMAIN,
     ASLEEP_SECONDS,
+    SETTLE_SECONDS,
     TICK_SECONDS,
 )
 from .engine import RoomEngine
@@ -86,13 +87,26 @@ class RoomTracker:
                         if kind in (dr.CONNECTION_BLUETOOTH, dr.CONNECTION_NETWORK_MAC):
                             self._scanner_room[address.upper()] = room[CONF_AREA]
         self._bt_room: str | None = None
+        self._bt_heard = False
         self.watched = [*self._kind, self.person, *([phone_tracker] if phone_tracker else [])]
         self._listeners: list[Callable[[], None]] = []
         self._changed: datetime | None = None
         self._reported: set[str] = set()
+        self._on_before: set[str] = set()  # motion sensors on since before a restart: no news about the person
+        self._started: float | None = None
         self.snapshot = self._snapshot()
 
     # --- lifecycle ------------------------------------------------------------------------------
+
+    @callback
+    def restore(self, state: State, on_before: list[str]) -> None:
+        """The room sensor from before a restart or reload; call it before the entities exist and before start()."""
+        if state.state != STATE_NOT_HOME and state.state not in self.rooms:
+            return
+        self.engine.restore(None if state.state == STATE_NOT_HOME else state.state, monotonic())
+        self._on_before = set(on_before)
+        self._changed = dt_util.parse_datetime(str(state.attributes.get("since")))
+        self.snapshot = self._snapshot()
 
     @callback
     def start(self) -> CALLBACK_TYPE:
@@ -117,10 +131,16 @@ class RoomTracker:
         }
         motion = [e for e in on if self._kind[e][0] == CONF_MOTION]  # a phone signal never sets a room
         fresh = [e for e in motion if now - on[e] < self.engine.settings.stuck_after]
+        held = self.engine.held  # with a restored room these sensors are only noted, _settle decides
+        for entity_id in list(self._on_before):
+            if (s := self.hass.states.get(entity_id)) is not None and s.state not in (STATE_ON, *GONE):
+                self._on_before.discard(entity_id)
         # away: no first room, not even one the tick would clear again; leaving it would make a hanging sensor look fresh
-        first = None if away else max(fresh or motion, key=on.__getitem__, default=None)
-        for entity_id, since in on.items():
-            if entity_id != first:
+        first = None if away or held else max(fresh or motion, key=on.__getitem__, default=None)
+        for entity_id, since in sorted(on.items(), key=lambda item: item[1]):
+            if held:
+                self._resume(entity_id, since)
+            elif entity_id != first:
                 kind, area = self._kind[entity_id]
                 self.engine.seen_on(area, entity_id, since, kind == CONF_PHONES)
         if first is not None:
@@ -129,15 +149,14 @@ class RoomTracker:
             if kind == CONF_MEDIA and (s := self.hass.states.get(entity_id)) is not None and s.state in PLAYING:
                 self.engine.media(area, entity_id, True)
         if self.phone_tracker:  # where the phone already is: a signal that is on, not a fresh edge
-            self._bt_room = self._scanner_of(self.hass.states.get(self.phone_tracker))
-            if self._bt_room is not None:
-                self.engine.seen_on(self._bt_room, self.phone_tracker, now, True)
+            self._on_bt(self.hass.states.get(self.phone_tracker), now)
         if away:
             self.engine.tick(now)
         unsubs = [
             async_track_state_change_event(self.hass, self.watched, self._on_state),
             async_track_time_interval(self.hass, self._on_tick, timedelta(seconds=TICK_SECONDS)),
             async_at_started(self.hass, self.report_missing),  # not before every integration had its turn
+            async_at_started(self.hass, self._on_started),
         ]
         self._publish()
 
@@ -165,7 +184,39 @@ class RoomTracker:
     # --- events ---------------------------------------------------------------------------------
 
     @callback
+    def _on_started(self, _: HomeAssistant) -> None:
+        self._started = monotonic()
+        self._settle()
+        self._publish()
+
+    def _settle(self) -> None:
+        """Home Assistant runs, so decide about the restored room. Devices may still connect: wait a little for the
+        person and for everything that could speak for that room."""
+        if self._started is None or not self.engine.held:
+            return
+        now = monotonic()
+        room = self.engine.room
+        needed = [self.person, *(e for e, (_, area) in self._kind.items() if area == room)]
+        if self.phone_tracker and room in self._scanner_room.values():
+            needed.append(self.phone_tracker)
+        missing = any((s := self.hass.states.get(e)) is None or s.state in GONE for e in needed)
+        if not missing or now - self._started >= SETTLE_SECONDS:
+            self.engine.settle(now, self._on_before)
+
+    def on_to_store(self) -> list[str]:
+        """Motion sensors that are on, or were before the restart and have not reported back yet."""
+        return sorted(self.engine.sensors_on() | self._on_before)
+
+    @callback
+    def renamed(self, old: str, new: str) -> None:
+        """Before the reload that follows: the sensor stays known as on under its new id."""
+        if old in self.on_to_store():
+            self._on_before.add(new)
+
+    @callback
     def _on_state(self, event: Event[EventStateChangedData]) -> None:
+        if self.hass.is_stopping:  # entities go away one by one, the room to restore is the one before that
+            return
         entity_id = event.data["entity_id"]
         new: State | None = event.data["new_state"]
         old: State | None = event.data["old_state"]
@@ -181,10 +232,12 @@ class RoomTracker:
                 self._person_seen = True
                 self.engine.home(new.state == STATE_HOME, now - self.engine.settings.away_delay if late else now)
                 self.engine.tick(now)
+            self._settle()
             self._publish()
             return
         if entity_id == self.phone_tracker:
             self._on_bt(new, now)
+            self._settle()
             self._publish()
             return
         kind, area = self._kind[entity_id]
@@ -210,22 +263,29 @@ class RoomTracker:
             self.engine.phone(area, entity_id, new.state == STATE_ON, now)
         elif old.state != new.state:
             self.engine.door(area, new.state != STATE_ON, now, entity_id)
+        if new is not None and new.state not in (STATE_ON, *GONE):
+            self._on_before.discard(entity_id)
+        self._settle()
         self._publish()
 
     def _resume(self, entity_id: str, since: float) -> None:
         """A sensor turns up on without a real edge (at start, back from unavailable). While there is no room yet it
-        sets the first one; otherwise it only counts as on."""
+        sets the first one, and it is news while the restored room is open; otherwise it only counts as on. So does
+        one that was on before the restart already."""
         kind, area = self._kind[entity_id]
         if kind == CONF_DOORS:
             return
-        phone = kind == CONF_PHONES
-        if self.engine.room is None:
-            if phone:
-                self.engine.phone(area, entity_id, True, since)
-            else:
-                self.engine.motion(area, entity_id, True, since)
+        eng = self.engine
+        if kind == CONF_PHONES:
+            eng.seen_on(area, entity_id, since, True)
+        elif entity_id in self._on_before:
+            eng.seen_on(area, entity_id, since)
+        elif eng.held:
+            eng.turned_up(area, entity_id, since)
+        elif eng.room is None or eng.unproven(since):
+            eng.motion(area, entity_id, True, since)
         else:
-            self.engine.seen_on(area, entity_id, since, phone)
+            eng.seen_on(area, entity_id, since)
 
     @callback
     def report_missing(self, _: HomeAssistant | None = None) -> None:
@@ -253,19 +313,26 @@ class RoomTracker:
         return self._scanner_room.get(str(state.attributes.get("source", "")).upper())
 
     def _on_bt(self, state: State | None, now: float) -> None:
-        """The room whose scanner hears the phone best gets the phone signal, the one before loses it."""
+        """The room whose scanner hears the phone best gets the phone signal, the one before loses it. The first
+        time the tracker hears the phone since the start, the phone is there but did not move."""
         room = self._scanner_of(state)
+        first, self._bt_heard = not self._bt_heard, self._bt_heard or (state is not None and state.state == STATE_HOME)
         if room == self._bt_room:
             return
         assert self.phone_tracker is not None
         if self._bt_room is not None:
             self.engine.phone(self._bt_room, self.phone_tracker, False, now)
-        if room is not None:
+        if room is not None and first:
+            self.engine.seen_on(room, self.phone_tracker, now, True)
+        elif room is not None:
             self.engine.phone(room, self.phone_tracker, True, now)
         self._bt_room = room
 
     @callback
     def _on_tick(self, _: datetime) -> None:
+        if self.hass.is_stopping:
+            return
+        self._settle()
         self.engine.tick(monotonic())
         self._publish()
 

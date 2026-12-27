@@ -91,6 +91,8 @@ Aktivität in einem nicht erreichbaren Raum SHALL einen Kandidaten anlegen. Die 
 innerhalb von `pending_window` (Standard 180 s) ein unabhängiger Hinweis kommt (ein anderer Melder im Kandidaten,
 Aktivität in einem Nachbarn des Kandidaten oder sein Telefon-Signal), der aktuelle Raum seit dem Kandidaten still
 war und sein Telefon-Signal aus ist. Derselbe Melder ein zweites Mal SHALL NOT bestätigen. Sonst verfällt er.
+Ausnahme ohne Kandidat: kurz nach einem Neustart, solange im wiederhergestellten Raum nichts für die Person spricht (Grund `restored`,
+Spec `ha-integration`, „Raum über einen Neustart“).
 
 #### Scenario: Flurmelder hat versagt
 

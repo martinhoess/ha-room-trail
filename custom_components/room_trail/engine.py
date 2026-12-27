@@ -8,6 +8,7 @@ Contract for the caller:
 - forget(sensor) when a sensor turns unavailable/unknown: it leaves the on-sets, no time stamp, no edge.
 - door(closed=True/False) for every real change of a door contact.
 - media(on=True/False) when a media player of a room starts or stops playing (paused and buffering count as playing).
+- restore() at most once, before anything else; settle() once all sensors had the chance to report back.
 - tick() regularly (a few seconds) so time rules fire without events.
 """
 
@@ -23,6 +24,7 @@ REASON_CANDIDATE = "candidate"  # unreachable room confirmed by a second sign
 REASON_PHONE = "phone"  # phone near a reachable room
 REASON_PHONE_RETURN = "phone_return"  # current room quiet, phone near a neighbour
 REASON_AWAY = "away"  # nobody home
+REASON_RESTORED = "restored"  # the room from before a restart, no sign since
 
 
 @dataclass(frozen=True)
@@ -44,6 +46,17 @@ class Candidate:
     room: str
     since: float
     source: str
+
+
+@dataclass(frozen=True)
+class Note:
+    """Activity while the restored room is held."""
+
+    at: float
+    room: str
+    source: str
+    closed: bool | None = None  # only for doors
+    step: bool = True
 
 
 @dataclass
@@ -80,6 +93,9 @@ class RoomEngine:
         self._media_on: dict[str, set[str]] = {}
         self._home = True
         self._away_since: float | None = None
+        self.held = False  # restored, settle() is still to come
+        self._noted: list[Note] = []  # activity while held
+        self._unproven_until = float("-inf")
 
     # --- inputs ---------------------------------------------------------------------------------
 
@@ -102,6 +118,67 @@ class RoomEngine:
             self._phone_on.setdefault(room, set()).add(sensor)
         else:
             self._motion_on.setdefault(room, {}).setdefault(sensor, since)
+
+    def restore(self, room: str | None, now: float) -> None:
+        """Start with the room from before a restart (None: the person was away) and hold it until settle(): while
+        the sensors come back one by one, everything is only noted, apart from the person being away."""
+        self._set(room, now, REASON_AWAY if room is None else REASON_RESTORED)
+        self.held = True
+
+    def turned_up(self, room: str, sensor: str, since: float) -> None:
+        """While held: a motion sensor is back and on. It may be on for any reason, so it is weaker than a step."""
+        self.seen_on(room, sensor, since)
+        if not self._away_active(since):
+            self._noted.append(Note(since, room, sensor, step=False))
+
+    def settle(self, now: float, old: set[str] | frozenset[str] = frozenset()) -> None:
+        """The sensors are back: decide what the notes mean. old: sensors on since before the restart.
+
+        If something in the restored room speaks for the person, the steps count by the normal rules. If nothing
+        does, they walked while nothing was listening and the way may have gaps: the latest note wins."""
+        self.held = False
+        notes, self._noted = self._noted, []
+        if self._away_active(now):
+            return
+        if self.room is None:
+            if self._home:  # came home during the restart; a sensor may have turned on before the person did
+                fresh = [Note(t, r, s) for r, on in self._motion_on.items() for s, t in on.items() if s not in old]
+                if notes or fresh:
+                    self._set((notes or sorted(fresh, key=lambda n: n.at))[-1].room, now, REASON_FIRST)
+            return
+        restored, active = self.room, dict(self._last_active)
+        speaks = self._speaks(restored, now)
+        self._last_start.clear()  # each note counts with what was known at its time
+        for note in notes:
+            if not speaks:
+                echo = note.at - self._left.get(note.room, float("-inf")) < self.settings.trailing_block
+                echo = echo and note.room not in self.neighbors.get(self.room, ())  # a radar behind us, see _path
+                if note.room != self.room and not echo and not self._shut_behind(note.room, note.closed, note.at):
+                    self._set(note.room, note.at, REASON_FIRST)
+                self._last_start[note.room] = note.at
+            elif note.step and note.closed is not None:
+                self.door(note.room, note.closed, note.at, note.source)
+            elif note.step:
+                self.activity(note.room, note.at, note.source)
+        for room, at in active.items():  # the notes are older than what happened since
+            self._last_active[room] = max(at, self._last_active.get(room, at))
+        self._expire(now)
+        if self.room == restored:
+            self._last_active[restored] = now  # its own signals get the full phone_return time
+            if not notes and not speaks:
+                self._unproven_until = now + self.settings.pending_window
+
+    def _speaks(self, room: str, now: float) -> bool:
+        """Something in the room speaks for the person: motion, the phone or a playing media player."""
+        return self._busy(room, now) or bool(self._phone_on.get(room) or self._media_on.get(room))
+
+    def unproven(self, now: float) -> bool:
+        """The restored room had no sign of the person yet. For a while activity elsewhere then needs no path."""
+        return self.room is not None and now <= self._unproven_until and not self._speaks(self.room, now)
+
+    def sensors_on(self) -> set[str]:
+        """Motion sensors that count as on."""
+        return {sensor for sensors in self._motion_on.values() for sensor in sensors}
 
     def is_on(self, sensor: str) -> bool:
         """The motion sensor counts as on, hanging or not."""
@@ -133,10 +210,13 @@ class RoomEngine:
             self._clear_for_away(now)
             self._last_active[room] = now
             return
-        if self.room is None:
+        if self.held:
+            self._noted.append(Note(now, room, source))
+        elif self.room is None or (room != self.room and self.unproven(now)):
             self._set(room, now, REASON_FIRST)
         elif room == self.room:
             self.candidate = None  # the current room is busy, so a candidate elsewhere is not us
+            self._unproven_until = float("-inf")
         else:
             via = None if self._anchored() else self._path(room, now)
             if via is not None:
@@ -150,10 +230,15 @@ class RoomEngine:
     def door(self, room: str, closed: bool, now: float, source: str = "") -> None:
         """A door of a room opened or closed: activity. One exception: closing the door of a room left within
         trailing_block is the person pulling it shut behind them, not a step back."""
+        if self.held and not self._away_active(now):
+            self._last_start[room] = self._last_active[room] = now
+            self._noted.append(Note(now, room, source, closed))
+        elif not self._shut_behind(room, closed, now):
+            self.activity(room, now, source)
+
+    def _shut_behind(self, room: str, closed: bool | None, now: float) -> bool:
         left = now - self._left.get(room, float("-inf")) < self.settings.trailing_block
-        if closed and left and self.room not in (None, room):
-            return
-        self.activity(room, now, source)
+        return bool(closed) and left and self.room not in (None, room)
 
     def phone(self, room: str, sensor: str, on: bool, now: float) -> None:
         """A 'phone is near' signal of a room changed. It never creates a candidate on its own."""
@@ -170,7 +255,7 @@ class RoomEngine:
         if self._away_active(now):
             self._clear_for_away(now)
             return
-        if self.room is None or room == self.room:
+        if self.held or self.room is None or room == self.room:
             return
         via = None if self._anchored() else self._path(room, now)
         if via is not None:
@@ -188,7 +273,7 @@ class RoomEngine:
         if is_home:
             self._home = True
             self._away_since = None
-            if self.room is None:
+            if self.room is None and not self.held:
                 # sensors that went on while still "not home" (late arrival detection) count now
                 busy = [r for r in self._motion_on if self._busy(r, now)]
                 if busy:
@@ -205,7 +290,7 @@ class RoomEngine:
         if self._away_active(now):
             self._clear_for_away(now)
             return
-        if self.room is None or self._phone_on.get(self.room) or self._anchored():
+        if self.held or self.room is None or self._phone_on.get(self.room) or self._anchored():
             return
         if now - self._quiet_since(self.room, now) < self.settings.phone_return:
             return
@@ -323,6 +408,7 @@ class RoomEngine:
         return any(
             room == self.room or self._on_alone(room, since, now) < limit
             for since in self._motion_on.get(room, {}).values()
+            if since <= now  # settle() looks back in time
         )
 
     def _quiet_since(self, room: str | None, now: float) -> float:
@@ -333,6 +419,7 @@ class RoomEngine:
         return max(busy, self.since if self.since is not None else float("-inf"))
 
     def _clear_for_away(self, now: float) -> None:
+        self._noted.clear()
         if self.room is not None or self.reason != REASON_AWAY:  # also when away before the first room
             self._set(None, now, REASON_AWAY)
 
@@ -340,4 +427,5 @@ class RoomEngine:
         if room != self.room and self.room is not None:
             self._left[self.room] = now
         self.room, self.since, self.reason, self.via = room, now, reason, via
+        self._unproven_until = float("-inf")
         self.candidate = None

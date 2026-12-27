@@ -8,8 +8,10 @@ from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import STATE_NOT_HOME
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers.entity_platform import AddConfigEntryEntitiesCallback
+from homeassistant.helpers.restore_state import RestoredExtraData, RestoreEntity
 
 from . import RoomTrailConfigEntry
+from .const import ATTR_ON
 from .engine import REASON_AWAY
 from .entity import RoomTrailEntity
 
@@ -20,8 +22,9 @@ async def async_setup_entry(
     async_add_entities([RoomSensor(entry)])
 
 
-class RoomSensor(RoomTrailEntity, SensorEntity):
-    """State is the area id of the room, not_home when away, unknown until the first sign."""
+class RoomSensor(RoomTrailEntity, SensorEntity, RestoreEntity):
+    """State is the area id of the room, not_home when away, unknown until the first sign ever. Home Assistant keeps
+    the last state, async_setup_entry hands it to the tracker."""
 
     _attr_device_class = SensorDeviceClass.ENUM
     _attr_translation_key = "room"
@@ -36,6 +39,10 @@ class RoomSensor(RoomTrailEntity, SensorEntity):
         if snap.room is None:
             return STATE_NOT_HOME if snap.reason == REASON_AWAY else None
         return snap.room
+
+    @property
+    def extra_restore_state_data(self) -> RestoredExtraData:
+        return RestoredExtraData({ATTR_ON: self.tracker.on_to_store()})
 
     @property
     def extra_state_attributes(self) -> dict[str, Any]:

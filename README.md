@@ -49,6 +49,11 @@ deshalb ein `for:`.
   nie selbst einen Raum.
 - **Abwesend:** Ist die Person seit 120 s nicht zuhause, gibt es keinen Raum. Nach dem Heimkommen zählt die erste
   Bewegung ohne Wegeprüfung.
+- **Neustart:** Nach einem Neustart von Home Assistant oder einem Neuladen gilt der Raum von vorher weiter (Grund `restored`).
+  Erst wenn Home Assistant läuft und die Geräte dieses Raums wieder da sind (höchstens 60 s später), entscheidet Room Trail: Spricht
+  dort etwas für die Person (Melder, Telefon-Signal, laufender Mediaplayer), zählt Bewegung seit dem Neustart nach den normalen Regeln.
+  Sonst gilt der Raum mit der letzten Bewegung, denn sie kann inzwischen gegangen sein. Gab es keine, zählt noch 180 s lang Bewegung in jedem anderen
+  Raum ohne Wegeprüfung. Ein Melder, der schon vor dem Neustart an war, zählt dabei nicht.
 
 ## Nachrechnen
 

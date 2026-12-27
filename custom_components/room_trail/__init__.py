@@ -6,9 +6,10 @@ from homeassistant.config_entries import ConfigEntry
 from homeassistant.const import Platform
 from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers import restore_state
 from homeassistant.helpers.event import async_track_entity_registry_updated_event
 
-from .const import CONF_AREA, CONF_PERSON, CONF_PHONE_TRACKER, ENTITY_KEYS, SUBENTRY_ROOM
+from .const import ATTR_ON, CONF_AREA, CONF_PERSON, CONF_PHONE_TRACKER, DOMAIN, ENTITY_KEYS, SUBENTRY_ROOM
 from .tracker import RoomTracker
 
 PLATFORMS = [Platform.BINARY_SENSOR, Platform.SENSOR]
@@ -22,6 +23,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTrailConfigEntry) ->
     tracker = RoomTracker(hass, entry.entry_id, entry.data[CONF_PERSON], rooms, entry.data.get(CONF_PHONE_TRACKER))
     entry.runtime_data = tracker
     _remove_old_rooms(hass, entry, rooms)
+    _restore(hass, entry, tracker)
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     entry.async_on_unload(tracker.start())
 
@@ -33,6 +35,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: RoomTrailConfigEntry) ->
             tracker.report_missing()  # its state may be gone already, then nothing else would notice
         if old is None:
             return
+        tracker.renamed(old, new)
         if old in entry.data.values():
             data = {k: new if v == old else v for k, v in entry.data.items()}
             unique_id = new if entry.unique_id == old else entry.unique_id
@@ -52,8 +55,18 @@ async def async_unload_entry(hass: HomeAssistant, entry: RoomTrailConfigEntry) -
 
 
 async def _async_reload(hass: HomeAssistant, entry: RoomTrailConfigEntry) -> None:
-    """Rooms added, changed or removed: rebuild the graph (the engine starts fresh)."""
+    """Rooms added, changed or removed: rebuild the graph (the engine starts fresh, with the room from before)."""
     await hass.config_entries.async_reload(entry.entry_id)
+
+
+def _restore(hass: HomeAssistant, entry: RoomTrailConfigEntry, tracker: RoomTracker) -> None:
+    """Hand the last state of the room sensor to the tracker. Not in the sensor itself: the occupancy sensors would
+    start as off and turn on a moment later, which looks like somebody entering."""
+    entity_id = er.async_get(hass).async_get_entity_id(Platform.SENSOR, DOMAIN, f"{entry.entry_id}_room")
+    last = restore_state.async_get(hass).async_get_stored_state(entity_id) if entity_id else None
+    if last is not None:
+        extra = last.extra_data.as_dict() if last.extra_data else {}
+        tracker.restore(last.state, extra.get(ATTR_ON, []))
 
 
 def _remove_old_rooms(hass: HomeAssistant, entry: RoomTrailConfigEntry, rooms: list[dict]) -> None:
