@@ -39,4 +39,4 @@ uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt p
   `manifest.json`.
 - Nach dem Einrichten mit Bluetooth-Tracker: Das Attribut `source` des Trackers muss als Verbindung `bluetooth` an einem
   der gewählten Scanner-Geräte stehen, sonst bekommt der Raum still kein Telefon-Signal.
-- Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.7 (2026-12-27: Marketplace meldet v0.1.7 ohne offenen Neustart, nach dem HA-Neustart um 23:10; Log ohne Einträge der Integration. Das Wiederherstellen selbst zeigt erst der nächste Neustart); v0.1.0 kam über den Marketplace ohne Neustart, Updates brauchen einen.
+- Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.7 (2026-12-27: Marketplace meldet v0.1.7 ohne offenen Neustart, nach dem HA-Neustart um 23:10; Log ohne Einträge der Integration. Neustart mit gespeichertem Raum am 2026-12-28 um 09:35: Raum und `since` erhalten, Grund `restored`, Belegt-Sensor nie aus); v0.1.0 kam über den Marketplace ohne Neustart, Updates brauchen einen.
