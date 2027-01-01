@@ -368,8 +368,8 @@ class RoomEngine:
         elif room not in self.neighbors.get(cand.room, ()):
             return False
         current = self.room or ""
-        # anchored, apart from action() a candidate is the only way out: the room's phone node may still hear the phone next door, and a
-        # sign two rooms away proves the walk even while the room's own sensor is still on from leaving
+        # anchored, a candidate is the only way out apart from action(): the room's phone node may still hear the phone
+        # next door, and a sign two rooms away proves the walk even while the room's own sensor is still on from leaving
         far = (
             room != cand.room
             and room not in self.neighbors.get(current, ())

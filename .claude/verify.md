@@ -26,7 +26,7 @@ uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt p
   `python3 -I tools/replay.py <area_occupancy.db> <mapping.json>`. Beleg 2026-12-18: 92,3 % gleicher Raum,
   1,4 % anderer Hauptraum, 7 direkte Wechsel zwischen Haupträumen. Beleg 2026-12-23 (v0.1.5, Verlauf bis 15.11.): 95,5 % gleicher Raum,
   1,4 % anderer Hauptraum, 5 direkte Wechsel (v0.1.4 auf denselben Daten: 8). Beleg 2026-12-23 (v0.1.6): 95,4 %, 1,4 %,
-  4 direkte Wechsel, 2546 statt 2767 Raumwechsel. Die Nachrechnung verwirft Bewegungs-Intervalle über
+  4 direkte Wechsel, 2546 statt 2767 Raumwechsel. Beleg 2027-01-01 (v0.1.8, 75 s): 95,4 %, 1,4 %, 4 direkte Wechsel. Die Nachrechnung verwirft Bewegungs-Intervalle über
   30 min ganz, die Engine erklärt einen Melder erst nach 30 min an, während die Person woanders ist, für hängend (`stuck_after`).
 
 ## Deploy (führt niemand automatisch aus)
@@ -39,4 +39,4 @@ uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt p
   `manifest.json`.
 - Nach dem Einrichten mit Bluetooth-Tracker: Das Attribut `source` des Trackers muss als Verbindung `bluetooth` an einem
   der gewählten Scanner-Geräte stehen, sonst bekommt der Raum still kein Telefon-Signal.
-- Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.7 (2026-12-27: Marketplace meldet v0.1.7 ohne offenen Neustart, nach dem HA-Neustart um 23:10; Log ohne Einträge der Integration. Neustart mit gespeichertem Raum am 2026-12-28 um 09:35: Raum und `since` erhalten, Grund `restored`, Belegt-Sensor nie aus); v0.1.0 kam über den Marketplace ohne Neustart, Updates brauchen einen.
+- Remote `origin` = GitHub `martinhoess/ha-room-trail`. Ausgerollt: v0.1.8 (2027-01-01: `manifest/get` meldet 0.1.8 nach dem HA-Neustart um 22:46, Raum und `since` erhalten, Log und Reparaturen ohne Einträge; die neuen Regeln haben live noch nicht gegriffen); davor v0.1.7 (2026-12-27: Marketplace meldet v0.1.7 ohne offenen Neustart, nach dem HA-Neustart um 23:10; Log ohne Einträge der Integration. Neustart mit gespeichertem Raum am 2026-12-28 um 09:35: Raum und `since` erhalten, Grund `restored`, Belegt-Sensor nie aus); v0.1.0 kam über den Marketplace ohne Neustart, Updates brauchen einen.
