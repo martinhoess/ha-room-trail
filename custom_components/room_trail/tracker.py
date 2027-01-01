@@ -9,7 +9,7 @@ from datetime import datetime, timedelta
 
 from homeassistant.components.binary_sensor import BinarySensorDeviceClass
 from homeassistant.components.media_player import MediaPlayerState
-from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
+from homeassistant.const import STATE_HOME, STATE_NOT_HOME, STATE_OFF, STATE_ON, STATE_UNAVAILABLE, STATE_UNKNOWN
 from homeassistant.core import CALLBACK_TYPE, CoreState, Event, EventStateChangedData, HomeAssistant, State, callback
 from homeassistant.helpers import area_registry as ar
 from homeassistant.helpers import device_registry as dr
@@ -20,6 +20,7 @@ from homeassistant.helpers.start import async_at_started
 from homeassistant.util import dt as dt_util
 
 from .const import (
+    CONF_ACTIONS,
     CONF_AREA,
     CONF_DOORS,
     CONF_MEDIA,
@@ -39,6 +40,7 @@ from .engine import RoomEngine
 GONE = (STATE_UNAVAILABLE, STATE_UNKNOWN)
 # paused: usually still on the couch; buffering: playing with a slow stream
 PLAYING = (MediaPlayerState.PLAYING, MediaPlayerState.PAUSED, MediaPlayerState.BUFFERING)
+RESUMED = (MediaPlayerState.PLAYING, MediaPlayerState.BUFFERING)
 ASLEEP = timedelta(seconds=ASLEEP_SECONDS)
 
 
@@ -125,7 +127,7 @@ class RoomTracker:
         on = {
             e: now - max(0.0, (utc - s.last_changed).total_seconds())
             for e in self._kind
-            if self._kind[e][0] not in (CONF_DOORS, CONF_MEDIA)
+            if self._kind[e][0] not in (CONF_DOORS, CONF_MEDIA, CONF_ACTIONS)
             and (s := self.hass.states.get(e)) is not None
             and s.state == STATE_ON
         }
@@ -196,7 +198,7 @@ class RoomTracker:
             return
         now = monotonic()
         room = self.engine.room
-        needed = [self.person, *(e for e, (_, area) in self._kind.items() if area == room)]
+        needed = [self.person, *(e for e, (k, area) in self._kind.items() if area == room and k != CONF_ACTIONS)]
         if self.phone_tracker and room in self._scanner_room.values():
             needed.append(self.phone_tracker)
         missing = any((s := self.hass.states.get(e)) is None or s.state in GONE for e in needed)
@@ -245,6 +247,13 @@ class RoomTracker:
             self.engine.forget(entity_id)
         elif kind == CONF_MEDIA:
             self.engine.media(area, entity_id, new.state in PLAYING)
+            # resuming takes a hand on the remote; playing on its own does not, the next episode starts by itself
+            if old is not None and old.state == MediaPlayerState.PAUSED and new.state in RESUMED:
+                self.engine.action(area, now)
+        elif kind == CONF_ACTIONS:
+            # some sources write ON/OFF; only off -> on is news, back from unavailable is not
+            if old is not None and (old.state.lower(), new.state.lower()) == (STATE_OFF, STATE_ON):
+                self.engine.action(area, now)
         elif old is None or old.state in GONE:
             if new.state != STATE_ON:
                 pass

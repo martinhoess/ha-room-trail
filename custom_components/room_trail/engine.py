@@ -8,6 +8,7 @@ Contract for the caller:
 - forget(sensor) when a sensor turns unavailable/unknown: it leaves the on-sets, no time stamp, no edge.
 - door(closed=True/False) for every real change of a door contact.
 - media(on=True/False) when a media player of a room starts or stops playing (paused and buffering count as playing).
+- action() when somebody used something in a room by hand (a computer, resuming a paused player).
 - restore() at most once, before anything else; settle() once all sensors had the chance to report back.
 - tick() regularly (a few seconds) so time rules fire without events.
 """
@@ -23,6 +24,7 @@ REASON_PATH = "path"  # current room, a neighbour, or reachable over recently ac
 REASON_CANDIDATE = "candidate"  # unreachable room confirmed by a second sign
 REASON_PHONE = "phone"  # phone near a reachable room
 REASON_PHONE_RETURN = "phone_return"  # current room quiet, phone near a neighbour
+REASON_ACTION = "action"  # used something by hand in a room that has a second sign of the person
 REASON_AWAY = "away"  # nobody home
 REASON_RESTORED = "restored"  # the room from before a restart, no sign since
 
@@ -35,7 +37,8 @@ class Settings:
     pending_window: float = 180.0
     phone_return: float = 60.0
     away_delay: float = 120.0
-    trailing_block: float = 45.0  # the room just left may echo for this long (radar fading time)
+    # the room just left may echo for this long (radar fading time, a fan heater in front of a PIR)
+    trailing_block: float = 75.0
     stuck_after: float = 1800.0  # on this long while the person is elsewhere: the sensor hangs
     # on this long since the person was last in the room: worth a repair issue; battery PIRs often lose an off for a while
     report_after: float = 10800.0
@@ -194,13 +197,27 @@ class RoomEngine:
             players.discard(sensor)
 
     def media(self, room: str, player: str, on: bool) -> None:
-        """A media player of a room plays or stopped. It is no activity and never sets a room; while one plays in
-        the person's room, they leave it only through a confirmed candidate."""
+        """A media player of a room plays or stopped. It is no activity and never sets a room
+        (resuming by hand does, see action()); while one plays in the person's room, they leave it only through a
+        confirmed candidate or an action elsewhere."""
         players = self._media_on.setdefault(room, set())
         if on:
             players.add(player)
         else:
             players.discard(player)
+
+    def action(self, room: str, now: float) -> None:
+        """Somebody used something in a room by hand. With a single person that beats every sensor elsewhere, needs no
+        path and ends the hold of a media player. But such signals also fire on their own (a computer wakes up), so a
+        motion sensor or the phone signal of the room has to agree at that moment, otherwise it counts for nothing."""
+        self._expire(now)
+        if self.held or self._away_active(now) or not (self._busy(room, now) or self._phone_on.get(room)):
+            return
+        if room == self.room:
+            self.activity(room, now)
+            return
+        self._last_start[room] = self._last_active[room] = now
+        self._set(room, now, REASON_ACTION)
 
     def activity(self, room: str, now: float, source: str = "") -> None:
         """Something happened in a room (motion started, a door moved). source names the sensor."""
@@ -335,7 +352,7 @@ class RoomEngine:
         return None
 
     def _anchored(self) -> bool:
-        """Media plays in the person's room: no move by path or phone, only a confirmed candidate."""
+        """Media plays in the person's room: no move by path or phone, only a confirmed candidate or action()."""
         return self.room is not None and bool(self._media_on.get(self.room))
 
     def _confirms_candidate(self, room: str, source: str, now: float) -> bool:
@@ -351,7 +368,7 @@ class RoomEngine:
         elif room not in self.neighbors.get(cand.room, ()):
             return False
         current = self.room or ""
-        # anchored, a candidate is the only way out: the room's phone node may still hear the phone next door, and a
+        # anchored, apart from action() a candidate is the only way out: the room's phone node may still hear the phone next door, and a
         # sign two rooms away proves the walk even while the room's own sensor is still on from leaving
         far = (
             room != cand.room

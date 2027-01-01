@@ -10,7 +10,7 @@ Kern, ein Sensor „Raum“ und je Raum ein Belegt-Sensor, dazu Reparatur-Hinwei
 ### Requirement: Einrichtung je Person und Raum
 Ein Eintrag gehört zu genau einer Person. Jeder Raum ist ein Untereintrag mit einem Bereich, der in diesem Eintrag nur
 einmal vorkommt. Ein Raum kann sich nicht selbst als Nachbarn haben. Jede Entität gehört zu genau einem Raum und hat
-dort genau eine Rolle (Melder, Tür, Telefon oder Mediaplayer); der Dialog prüft das über alle Felder. Ein neuer
+dort genau eine Rolle (Melder, Tür, Telefon, Mediaplayer oder Bedienung von Hand); der Dialog prüft das über alle Felder. Ein neuer
 Belegt-Sensor bekommt die ID `binary_sensor.<person>_room_<bereichs-id>`, damit alle Räume einen gemeinsamen Präfix
 haben; bestehende Sensoren behalten ihre ID. Ändern sich die Räume, lädt der Eintrag neu und behält den Raum, solange es
 ihn noch gibt (siehe „Raum über einen Neustart“).
@@ -122,7 +122,7 @@ verfügbar sind, spätestens 60 s nach dem Start:
   der Reihe nach mit den normalen Regeln. Ein Weg führt so weiter, ein einzelner Fehlauslöser weit weg wird nur Kandidat.
 - Spricht dort nichts, gilt ohne Wegeprüfung der Raum mit der letzten Bewegung, denn der Weg kann Lücken haben. Hier zählt auch ein
   Melder, der sich nur mit `on` zurückmeldet, außer er war schon vor dem Neustart an. Das Zuziehen der Tür hinter
-  sich zählt wie sonst nicht, ebenso wenig ein Melder, der binnen 45 s nach dem Verlassen seines Raums noch einmal anschlägt, außer nebenan.
+  sich zählt wie sonst nicht, ebenso wenig ein Melder, der binnen 75 s nach dem Verlassen seines Raums noch einmal anschlägt, außer nebenan.
 - Gab es gar keine Bewegung, bleibt der alte Raum. Spricht dort auch nichts, zählt noch 180 s lang Bewegung in einem anderen
   Raum ohne Wegeprüfung, bis sich im alten Raum etwas rührt.
 - War die Person vorher weg und ist jetzt zuhause, gilt der Raum der letzten Bewegung, sonst der des zuletzt eingeschalteten Melders,
@@ -193,7 +193,7 @@ Telefon-Signals vor der Entscheidung werden nicht nachgespielt, das holt die Rü
 - Beleg: `tests/test_init.py::test_shutdown_keeps_the_room_to_restore`
 
 ### Requirement: Umbenannte und fehlende Entitäten
-Bekommt eine beobachtete Entität (Melder, Tür, Telefon-Knoten, Mediaplayer, Person, Bluetooth-Tracker) eine neue ID,
+Bekommt eine beobachtete Entität (Melder, Tür, Telefon-Knoten, Mediaplayer, Bedienung von Hand, Person, Bluetooth-Tracker) eine neue ID,
 SHALL der Eintrag die neue ID übernehmen und neu laden. Gibt es eine beobachtete Entität nicht mehr (kein Zustand und
 kein Registereintrag), SHALL ein Reparatur-Hinweis `missing_<eintrag>` sie nennen, geprüft nach dem Start von Home
 Assistant, wenn ein Zustand verschwindet oder wiederkommt und wenn ein Registereintrag gelöscht wird. Sonst fiele ihr Raum still aus.
@@ -256,4 +256,29 @@ Start zählt ein Mediaplayer, der schon läuft, sofort.
 #### Scenario: Mediaplayer in zwei Räumen
 - **WHEN** ein Raum einen Mediaplayer nennt, der schon bei einem anderen Raum steht
 - **THEN** meldet der Dialog `used_in_other_room` am Feld Mediaplayer
+- Beleg: `tests/test_config_flow.py::test_sensor_in_two_rooms_refused_and_area_rename_followed`
+
+### Requirement: Bedienung von Hand je Raum
+Ein Raum SHALL Entitäten nennen können, die angehen, wenn dort jemand etwas benutzt (Domains `binary_sensor`, `sensor`,
+`input_boolean`). Nur der Wechsel von `off` auf `on` zählt als Bedienung, Groß- und Kleinschreibung ist egal; `on` beim Start oder nach
+`unavailable` zählt nicht, und Ausgehen sagt nichts über das Verlassen. Als zweiter Beleg für sich selbst zählt
+eine solche Entität nicht, und nach einem Neustart wartet Room Trail nicht auf sie (ein ausgeschalteter Rechner bleibt `unavailable`). Bei einem Mediaplayer des Raums SHALL der Wechsel von `paused`
+auf `playing` oder `buffering` ebenso zählen. Anderes Abspielen zählt nicht, denn die nächste Folge startet von selbst, und der
+Fernseher läuft weiter, wenn die Person kurz hinausgeht. Bekannte Grenze: Ein Player, der beim Wechsel zum nächsten Video von
+selbst kurz `paused` meldet, sieht wie Weiterspielen aus; er gehört nicht in das Feld. Was eine Bedienung bewirkt, steht in der Spec `room-tracking`.
+
+#### Scenario: Rechner benutzt
+- **WHEN** die Küche belegt ist, der Büro-Radar angeht und der Rechner im Büro von `OFF` auf `ON` wechselt
+- **THEN** ist der Raum Büro mit Grund `action`; `ON` nach `unavailable` und ein späteres `OFF` ändern nichts
+- Beleg: `tests/test_init.py::test_action_sensor_sets_the_room`, `test_action_sensor_on_at_start_sets_no_first_room`,
+  `test_restart_does_not_wait_for_an_action_sensor`
+
+#### Scenario: Weiterspielen nach einer Pause
+- **WHEN** der Raum Büro ist, das Telefon-Signal im Wohnzimmer an ist und der Fernseher dort von `paused` auf `playing` oder `buffering` wechselt
+- **THEN** ist der Raum Wohnzimmer; `idle` auf `playing` oder Weiterspielen ohne Telefon-Signal ändert nichts
+- Beleg: `tests/test_init.py::test_resuming_a_player_sets_the_room`, `test_resuming_through_buffering_sets_the_room`
+
+#### Scenario: Entität in zwei Räumen
+- **WHEN** ein Raum bei der Bedienung eine Entität nennt, die schon bei einem anderen Raum steht
+- **THEN** meldet der Dialog `used_in_other_room` am Feld
 - Beleg: `tests/test_config_flow.py::test_sensor_in_two_rooms_refused_and_area_rename_followed`

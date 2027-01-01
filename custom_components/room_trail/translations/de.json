@@ -54,13 +54,15 @@
             "doors": "Türkontakte",
             "phones": "Sensoren „Telefon in der Nähe“",
             "scanners": "Bluetooth-Scanner",
-            "media": "Mediaplayer"
+            "media": "Mediaplayer",
+            "actions": "Bedienung von Hand"
           },
           "data_description": {
             "doors": "Öffnen oder Schließen zählt als Bewegung in diesem Raum. Ausnahme: das Schließen kurz nach dem Verlassen, wenn man die Tür hinter sich zuzieht.",
             "phones": "An, solange das Telefon nah an diesem Raum ist, etwa ein ESPHome-Sensor ble_presence. Wirkt wie Bewegung, aber nur in Räumen, die über einen Weg erreichbar sind; durch eine Wand versetzt es die Person nie.",
             "scanners": "Hört der Scanner das Telefon am besten, gilt das als Telefon-Signal dieses Raums. Braucht den Bluetooth-Tracker im Haupteintrag.",
-            "media": "Spielt, puffert oder pausiert einer, während die Person in diesem Raum ist, verlässt sie ihn nur über einen bestätigten Kandidaten: Ein einzelner Melder nebenan versetzt sie nicht. Setzt nie selbst einen Raum."
+            "media": "Spielt, puffert oder pausiert einer, während die Person in diesem Raum ist, verlässt sie ihn nur über einen bestätigten Kandidaten: Ein einzelner Melder nebenan versetzt sie nicht. Nur Weiterspielen nach einer Pause setzt den Raum, wenn dort zugleich ein Melder oder das Telefon-Signal an ist.",
+            "actions": "Geht an, wenn jemand etwas in diesem Raum benutzt, etwa den Rechner. Setzt den Raum sofort und ohne Weg, aber nur, wenn dort zugleich ein Melder oder das Telefon-Signal an ist. Nur der Wechsel von aus auf an zählt."
           }
         },
         "reconfigure": {
@@ -72,11 +74,13 @@
             "doors": "Türkontakte",
             "phones": "Sensoren „Telefon in der Nähe“",
             "scanners": "Bluetooth-Scanner",
-            "media": "Mediaplayer"
+            "media": "Mediaplayer",
+            "actions": "Bedienung von Hand"
           },
           "data_description": {
             "scanners": "Hört der Scanner das Telefon am besten, gilt das als Telefon-Signal dieses Raums. Braucht den Bluetooth-Tracker im Haupteintrag.",
-            "media": "Spielt, puffert oder pausiert einer, während die Person in diesem Raum ist, verlässt sie ihn nur über einen bestätigten Kandidaten: Ein einzelner Melder nebenan versetzt sie nicht. Setzt nie selbst einen Raum."
+            "media": "Spielt, puffert oder pausiert einer, während die Person in diesem Raum ist, verlässt sie ihn nur über einen bestätigten Kandidaten: Ein einzelner Melder nebenan versetzt sie nicht. Nur Weiterspielen nach einer Pause setzt den Raum, wenn dort zugleich ein Melder oder das Telefon-Signal an ist.",
+            "actions": "Geht an, wenn jemand etwas in diesem Raum benutzt, etwa den Rechner. Setzt den Raum sofort und ohne Weg, aber nur, wenn dort zugleich ein Melder oder das Telefon-Signal an ist. Nur der Wechsel von aus auf an zählt."
           }
         }
       }

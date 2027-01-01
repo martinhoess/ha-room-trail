@@ -12,12 +12,14 @@ Person ist. Er kennt keine gelernten Werte und kein Home Assistant: Jede Entsche
 Die Engine SHALL eine Aktivität (Bewegung oder Türwechsel) in Raum X sofort als neuen Raum übernehmen, wenn X der
 aktuelle Raum ist, an ihn grenzt oder über Räume erreichbar ist, deren Aktivität innerhalb von `trail_window`
 (Standard 120 s) und nach dem Betreten des aktuellen Raums begann, oder deren Melder noch an ist. Jede steigende
-Flanke jedes Melders zählt. Ein Raum, den die Person vor weniger als `trailing_block` (Standard 45 s) verlassen hat,
+Flanke jedes Melders zählt. Ein Raum, den die Person vor weniger als `trailing_block` (Standard 75 s) verlassen hat,
 SHALL NOT über einen Melder erreichbar sein, der nur noch vom Hinweg an ist; das gilt auch für den Raum zwei Schritte
 zurück (Büro, Flur, Schlafzimmer). Schließt die Tür eines Raums, den die Person vor weniger als `trailing_block`
 verlassen hat, SHALL das NOT zählen: Sie zieht die Tür hinter sich zu. Öffnen zählt immer. Bekannte Grenze: Kehrt die
 Person in dieser Zeit durch die offene Tür zurück und schließt sie von innen, zählt auch das nicht; hat der Raum keinen
-eigenen Melder, bleibt der Raum der Nachbarraum, bis das Telefon-Signal zurückholt oder die Tür wieder geht. Ein Melder, der länger als `stuck_after` (Standard 30 min) an ist, während die
+eigenen Melder, bleibt der Raum der Nachbarraum, bis das Telefon-Signal zurückholt oder die Tür wieder geht. Dieselbe Grenze gilt für Melder:
+Ist die Person nach weniger als `trailing_block` wirklich zurück und der Flur-Melder noch vom Hinweg an, bleibt der andere Raum
+stehen, bis ein Melder dazwischen neu auslöst oder ein zweiter Hinweis den Kandidaten bestätigt. Ein Melder, der länger als `stuck_after` (Standard 30 min) an ist, während die
 Person in einem anderen Raum ist, gilt als hängend: Er SHALL NOT seinen Raum belegt halten, und `stuck_sensors()` SHALL
 ihn melden. Gezählt wird ab dem Verlassen seines Raums, nicht ab dem Einschalten: Ein Radar, der beim Sitzen
 stundenlang an war, hängt nicht in dem Moment, in dem die Person hinausgeht. `report_sensors()` SHALL davon nur die
@@ -26,15 +28,27 @@ nennen, die so länger als `report_after` (Standard 3 h) an sind. Im eigenen Rau
 #### Scenario: Tür hinter sich zuziehen
 - **WHEN** die Person vom Wohnzimmer in den Flur geht und 5 s später die Wohnzimmertür schließt
 - **THEN** bleibt der Raum Flur, und das Wohnzimmer wird kein Kandidat; öffnet die Tür 10 s später oder schließt sie
-  60 s nach dem Verlassen, übernimmt das Wohnzimmer wieder. Ohne Raum (nach dem Heimkommen) setzt auch das Schließen den ersten
+  80 s nach dem Verlassen, übernimmt das Wohnzimmer wieder. Ohne Raum (nach dem Heimkommen) setzt auch das Schließen den ersten
 - Beleg: `tests/test_engine.py::test_door_closed_behind_is_no_step_back`,
   `test_closing_door_sets_the_first_room_after_coming_home`, `tests/test_init.py::test_door_closed_behind_is_no_step_back`
 
 #### Scenario: Radar flattert hinter der Person
 - **WHEN** die Person vom Büro über den Flur ins Schlafzimmer geht, der Flur-Melder noch an ist und der Büro-Radar
   20 s später noch einmal auslöst
-- **THEN** bleibt der Raum Schlafzimmer, das Büro ist nur Kandidat; 60 s nach dem Verlassen führt derselbe Weg zurück
+- **THEN** bleibt der Raum Schlafzimmer, das Büro ist nur Kandidat; 80 s nach dem Verlassen führt derselbe Weg zurück
 - Beleg: `tests/test_engine.py::test_echo_block_covers_the_room_two_steps_back`
+
+#### Scenario: Melder im gerade verlassenen Raum flackert weiter
+- **WHEN** die Person vom Bad über den Flur ins Büro geht, ein Heizlüfter den Bad-Melder weiter auslöst und der Flur-Melder 63 s nach
+  dem Verlassen des Bads noch an ist
+- **THEN** bleibt der Raum Büro, auch wenn der Bad-Melder danach weiter auslöst; löst der Flur neu aus, zählt das sofort
+- Beleg: `tests/test_engine.py::test_flickering_sensor_behind_does_not_pull_back`
+
+#### Scenario: Zurück nach einer Minute, Flur-Melder durchgehend an
+- **WHEN** die Person vom Büro über den Flur ins Schlafzimmer geht und 60 s nach dem Verlassen wieder am Schreibtisch sitzt, ohne dass
+  der Flur-Melder dazwischen ausging
+- **THEN** bleibt der Raum Schlafzimmer mit Kandidat Büro (bekannte Grenze); die nächste Bewegung im Flur löst das auf
+- Beleg: `tests/test_engine.py::test_real_return_within_the_block_waits_for_the_hall`
 
 #### Scenario: Weg über einen Raum, dessen Bewegung zu alt ist
 - **WHEN** der Flur vor 50 s Bewegung hatte und das Büro auslöst; oder vor 130 s
@@ -91,7 +105,7 @@ Aktivität in einem nicht erreichbaren Raum SHALL einen Kandidaten anlegen. Die 
 innerhalb von `pending_window` (Standard 180 s) ein unabhängiger Hinweis kommt (ein anderer Melder im Kandidaten,
 Aktivität in einem Nachbarn des Kandidaten oder sein Telefon-Signal), der aktuelle Raum seit dem Kandidaten still
 war und sein Telefon-Signal aus ist. Derselbe Melder ein zweites Mal SHALL NOT bestätigen. Sonst verfällt er.
-Ausnahme ohne Kandidat: kurz nach einem Neustart, solange im wiederhergestellten Raum nichts für die Person spricht (Grund `restored`,
+Ausnahmen ohne Kandidat: eine Bedienung von Hand, und kurz nach einem Neustart, solange im wiederhergestellten Raum nichts für die Person spricht (Grund `restored`,
 Spec `ha-integration`, „Raum über einen Neustart“).
 
 #### Scenario: Flurmelder hat versagt
@@ -141,6 +155,35 @@ Meldet die Person seit `away_delay` (Standard 120 s) „nicht zuhause“, SHALL 
 - **THEN** ist der Raum Flur
 - Beleg: `tests/test_engine.py::test_away_and_back`
 
+### Requirement: Bedienung von Hand
+Bedient jemand etwas in Raum X (Rechner benutzt, Wiedergabe nach einer Pause fortgesetzt), SHALL die Engine X sofort übernehmen,
+auch ohne Weg, bei belegtem aktuellen Raum und bei laufenden Medien, denn bei einer Person im Haus kann das nur sie sein. Solche
+Signale kommen aber auch von selbst (ein Rechner wacht auf). Deshalb SHALL die Bedienung nur zählen, wenn in X im selben Moment
+ein Melder an ist, der nicht hängt, oder das Telefon-Signal. Sonst zählt sie gar nicht, auch nicht als Kandidat. Ist die Person
+weg oder wird der Raum nach einem Neustart noch gehalten, zählt sie nicht. Bekannte Grenze: Kommt der zweite Beleg erst nach der
+Bedienung, zählt sie nicht nach.
+
+#### Scenario: Heizlüfter löst die Melder im Bad aus
+- **WHEN** der Raum Bad ist, dessen Melder immer wieder auslösen, der Büro-Radar an ist und der Rechner im Büro benutzt wird
+- **THEN** ist der Raum Büro (Grund `action`), und weiteres Flackern im Bad holt die Person ohne Weg nicht zurück
+- Beleg: `tests/test_engine.py::test_action_beats_a_busy_room_without_a_path`
+
+#### Scenario: Rechner wacht von selbst auf
+- **WHEN** der Raum Schlafzimmer ist und der Rechner „benutzt“ meldet, ohne dass im Büro ein Melder oder das Telefon-Signal an ist,
+  oder der einzige Melder dort hängt
+- **THEN** bleibt der Raum, und es gibt keinen Kandidaten
+- Beleg: `tests/test_engine.py::test_action_needs_a_second_sign`, `test_action_ignores_a_hanging_sensor`
+
+#### Scenario: Fernseher läuft weiter
+- **WHEN** im Wohnzimmer der Fernseher läuft, der Büro-Radar an ist und der Rechner im Büro benutzt wird
+- **THEN** ist der Raum Büro
+- Beleg: `tests/test_engine.py::test_action_ends_the_hold_of_a_media_player`
+
+#### Scenario: Bedienung im eigenen Raum, abwesend, nach einem Neustart
+- **WHEN** die Person im Büro ist und dort den Rechner benutzt; oder weg ist; oder der Raum noch gehalten wird
+- **THEN** verfällt im ersten Fall ein Kandidat anderswo, in den beiden anderen ändert sich nichts
+- Beleg: `tests/test_engine.py::test_action_in_the_own_room_drops_the_candidate`, `test_action_while_away_or_held_counts_for_nothing`
+
 ### Requirement: Nachrechnung
 
 `tools/replay.py` SHALL die Engine über einen gespeicherten Verlauf laufen lassen und Raumwechsel pro Tag,
@@ -155,8 +198,9 @@ direkte Wechsel ohne Weg und die Übereinstimmung mit stabilen Bermuda-Phasen au
 ### Requirement: Laufende Medien halten den Raum
 
 Spielt oder pausiert ein Mediaplayer im aktuellen Raum, SHALL die Engine den Raum nur über einen bestätigten
-Kandidaten wechseln. Weg, Telefon-Signal und Rückkehr zum Telefon SHALL NOT den Raum wechseln. Ein Mediaplayer
-SHALL NOT als Aktivität zählen, keinen Raum setzen und in einem Raum ohne die Person nichts bewirken.
+Kandidaten oder eine Bedienung von Hand in einem anderen Raum wechseln. Weg, Telefon-Signal und Rückkehr zum Telefon SHALL NOT den Raum wechseln. Ein Mediaplayer
+SHALL NOT als Aktivität zählen, keinen Raum setzen und in einem Raum ohne die Person nichts bewirken,
+außer beim Weiterspielen nach einer Pause (siehe „Bedienung von Hand“).
 
 #### Scenario: Küchenmelder sieht bis zur Couch
 

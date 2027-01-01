@@ -9,7 +9,7 @@ Diese Datei sagt Prüf-Agents, was in diesem Repo gilt. Was hier nicht steht, wi
 uv run -q --python 3.14 --no-project --with-requirements requirements_test.txt python -m pytest -q -p no:cacheprovider
 ```
 
-- Stand 2026-12-27: 108 grün (43 Kern, 65 HA-Hülle mit `pytest-homeassistant` 2026.12.2). `requirements_test.txt` pinnt
+- Stand 2027-01-01: 121 grün (51 Kern, 70 HA-Hülle mit `pytest-homeassistant` 2026.12.2). `requirements_test.txt` pinnt
   `habluetooth` auf den Stand von Home Assistant 2026.12.2, sonst scheitern alle Tests schon in den Fixtures.
 - `hassfest` lokal (Beleg 2026-12-18: „Invalid integrations: 0“), Core-Skripte im Tag der Testversion, **ohne** den
   Ordner `homeassistant` der Core-Kopie (sonst verdeckt er das installierte Paket):

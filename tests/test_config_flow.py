@@ -100,6 +100,10 @@ async def test_sensor_in_two_rooms_refused_and_area_rename_followed(
         result["flow_id"], {"area": "bath", "neighbors": [], "media": ["media_player.living_tv"]}
     )
     assert result["errors"] == {"media": "used_in_other_room"}
+    result = await hass.config_entries.subentries.async_configure(
+        result["flow_id"], {"area": "bath", "neighbors": [], "actions": ["binary_sensor.office_radar"]}
+    )
+    assert result["errors"] == {"actions": "used_in_other_room"}
     result = await hass.config_entries.subentries.async_configure(  # the hall's motion sensor as a door of the bath
         result["flow_id"], {"area": "bath", "neighbors": [], "doors": ["binary_sensor.hall_pir"]}
     )

@@ -19,7 +19,8 @@ Installation als eigenes Repository über den Marketplace (Kategorie Integration
    Telefon-Knoten (Binärsensoren, die an sind, wenn das Telefon in der Nähe ist). Steht im Raum nur ein
    Bluetooth-Proxy, kommt er unter „Bluetooth-Scanner“ dazu: Hört dieser Scanner das Telefon am besten, zählt das
    als Telefon-Signal des Raums. Nachbarn muss man nur auf einer
-   Seite eintragen, der Graph gilt in beide Richtungen. Optional kommen Mediaplayer dazu, etwa der Fernseher. Als Nachbar zählt nur ein Bereich, der selbst ein Raum ist, und
+   Seite eintragen, der Graph gilt in beide Richtungen. Optional kommen Mediaplayer dazu, etwa der Fernseher, und unter
+   „Bedienung von Hand“ Sensoren, die angehen, wenn jemand etwas im Raum benutzt, etwa den Rechner. Als Nachbar zählt nur ein Bereich, der selbst ein Raum ist, und
    jeder Melder gehört zu genau einem Raum (eine Tür zwischen Flur und Wohnzimmer also zu einem von beiden).
 
 Danach gibt es einen Sensor „Raum“ mit dem Bereich als Zustand (`not_home`, wenn die Person weg ist) und den
@@ -31,7 +32,7 @@ deshalb ein `for:`.
 
 - **Betreten:** Bewegung oder Türwechsel in einem Nachbarraum übernimmt den Raum sofort. Ein entfernter Raum
   zählt, wenn die Räume dazwischen seit dem Betreten des aktuellen Raums und in den letzten 120 s Bewegung hatten
-  oder ihr Melder noch an ist. Ausnahme: Ein Raum, den man vor weniger als 45 s verlassen hat, zählt
+  oder ihr Melder noch an ist. Ausnahme: Ein Raum, den man vor weniger als 75 s verlassen hat, zählt
   nicht über einen Melder, der nur noch vom Hinweg an ist, und das Schließen seiner Tür zählt in dieser Zeit nicht. So holt weder ein
   nachlaufender Radar noch die Tür, die man hinter sich zuzieht, jemanden zurück.
 - **Hängende Melder:** Ein Melder, der länger als 30 min an ist, während die Person woanders ist, gilt als hängend (gezählt ab dem Verlassen seines Raums).
@@ -45,8 +46,11 @@ deshalb ein `for:`.
 - **Telefon:** Ein Telefon-Signal in einem erreichbaren Raum wirkt wie Bewegung. Ist der aktuelle Raum 60 s still
   und meldet ein Nachbarraum das Telefon, kehrt Room Trail dorthin zurück (gegen Übersprechen von Meldern). Melden mehrere Nachbarn das Telefon, gewinnt der, in dem es zuletzt anging.
 - **Medien:** Spielt, puffert oder pausiert ein Mediaplayer im Raum der Person, verlässt sie ihn nur über einen bestätigten
-  Kandidaten. Ein einzelner Melder nebenan, der bis zur Couch sieht, versetzt sie dann nicht. Ein Mediaplayer setzt
-  nie selbst einen Raum.
+  Kandidaten oder eine Bedienung von Hand anderswo. Ein einzelner Melder nebenan, der bis zur Couch sieht, versetzt sie dann nicht.
+  Dass etwas läuft, setzt nie einen Raum.
+- **Bedienung von Hand:** Benutzt jemand den Rechner oder spielt nach einer Pause weiter, gilt dieser Raum sofort, auch ohne Weg und
+  auch wenn Melder im aktuellen Raum noch auslösen (etwa durch einen Heizlüfter). Bedingung ist ein zweiter Beleg im selben
+  Moment: ein Melder oder das Telefon-Signal in diesem Raum. Ein Rechner, der von selbst aufwacht, versetzt niemanden, solange dort keins von beiden an ist.
 - **Abwesend:** Ist die Person seit 120 s nicht zuhause, gibt es keinen Raum. Nach dem Heimkommen zählt die erste
   Bewegung ohne Wegeprüfung.
 - **Neustart:** Nach einem Neustart von Home Assistant oder einem Neuladen gilt der Raum von vorher weiter (Grund `restored`).

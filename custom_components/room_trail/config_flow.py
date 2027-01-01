@@ -28,6 +28,7 @@ from homeassistant.helpers.selector import (
 )
 
 from .const import (
+    CONF_ACTIONS,
     CONF_AREA,
     CONF_DOORS,
     CONF_MEDIA,
@@ -76,6 +77,10 @@ ROOM_SCHEMA = vol.Schema(
             DeviceSelectorConfig(filter=[DeviceFilterSelectorConfig(integration="bluetooth")], multiple=True)
         ),
         vol.Optional(CONF_MEDIA, default=[]): EntitySelector(EntitySelectorConfig(domain="media_player", multiple=True)),
+        # also plain sensors: agents on a computer often report ON/OFF as text
+        vol.Optional(CONF_ACTIONS, default=[]): EntitySelector(
+            EntitySelectorConfig(domain=[BINARY_SENSOR, "sensor", "input_boolean"], multiple=True)
+        ),
     }
 )
 

@@ -460,6 +460,69 @@ async def test_media_player_holds_the_room(hass: HomeAssistant, entry: MockConfi
     assert hass.states.get(ROOM).state == "kitchen"
 
 
+async def test_resuming_a_player_sets_the_room(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
+    await _set(hass, clock, "binary_sensor.living_phone", "on", 1100)  # no path: only the phone signal
+    await _set(hass, clock, "media_player.living_tv", "playing", 1110)
+    await _set(hass, clock, "media_player.living_tv", "idle", 1120)
+    await _set(hass, clock, "media_player.living_tv", "playing", 1130)  # the next episode starts by itself
+    await _set(hass, clock, "media_player.living_tv", "paused", 1140)
+    assert hass.states.get(ROOM).state == "office"
+    await _set(hass, clock, "media_player.living_tv", "playing", 1150)
+    state = hass.states.get(ROOM)
+    assert state.state == "living" and state.attributes["reason"] == "action"
+
+
+async def test_resuming_through_buffering_sets_the_room(
+    hass: HomeAssistant, entry: MockConfigEntry, clock: Clock
+) -> None:
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1001)
+    await _set(hass, clock, "media_player.living_tv", "paused", 1100)
+    await _set(hass, clock, "media_player.living_tv", "buffering", 1110)  # the phone is not near: nobody there
+    assert hass.states.get(ROOM).state == "office"
+    await _set(hass, clock, "binary_sensor.living_phone", "on", 1120)
+    await _set(hass, clock, "media_player.living_tv", "playing", 1130)
+    assert hass.states.get(ROOM).state == "office"  # out of buffering is no hand
+    await _set(hass, clock, "media_player.living_tv", "paused", 1140)
+    await _set(hass, clock, "media_player.living_tv", "buffering", 1150)
+    assert hass.states.get(ROOM).state == "living"
+
+
+async def test_action_sensor_sets_the_room(hass: HomeAssistant, entry: MockConfigEntry, clock: Clock) -> None:
+    sub = next(s for s in entry.subentries.values() if s.unique_id == "office")
+    hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, "actions": ["sensor.office_pc"]})
+    hass.states.async_set("sensor.office_pc", "ON")  # on at the start: no news
+    await _setup(hass, entry)
+    await _set(hass, clock, "binary_sensor.kitchen_pir", "on", 1001)  # stays on, the kitchen is busy
+    await _set(hass, clock, "binary_sensor.office_radar", "on", 1100)
+    assert hass.states.get(ROOM).state == "kitchen"
+    await _set(hass, clock, "sensor.office_pc", "unavailable", 1110)
+    await _set(hass, clock, "sensor.office_pc", "ON", 1120)  # back, nobody touched it
+    await _set(hass, clock, "sensor.office_pc", "OFF", 1130)
+    assert hass.states.get(ROOM).state == "kitchen"
+    await _set(hass, clock, "sensor.office_pc", "ON", 1140)
+    state = hass.states.get(ROOM)
+    assert state.state == "office" and state.attributes["reason"] == "action"
+    await _set(hass, clock, "sensor.office_pc", "OFF", 1150)  # not used any more says nothing about leaving
+    assert hass.states.get(ROOM).state == "office"
+
+
+async def test_action_sensor_on_at_start_sets_no_first_room(
+    hass: HomeAssistant, entry: MockConfigEntry, clock: Clock
+) -> None:
+    sub = next(s for s in entry.subentries.values() if s.unique_id == "office")
+    hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, "actions": ["binary_sensor.office_pc"]})
+    hass.states.async_set("binary_sensor.office_pc", "on")
+    await _setup(hass, entry)
+    assert hass.states.get(ROOM).state == "unknown"
+    await _set(hass, clock, "binary_sensor.kitchen_pir", "on", 1001)
+    await _set(hass, clock, "binary_sensor.office_pc", "off", 1010)
+    await _set(hass, clock, "binary_sensor.office_pc", "on", 1020)  # it is no motion sensor and cannot back itself
+    assert hass.states.get(ROOM).state == "kitchen"
+
+
 SINCE = "2026-01-02T03:04:05+00:00"
 
 
@@ -568,6 +631,17 @@ async def test_sensor_late_after_a_restart(hass: HomeAssistant, entry: MockConfi
     await _restart(hass, entry, "living", office_radar="unavailable")
     await _set(hass, clock, "binary_sensor.office_radar", "on", 1030)
     assert hass.states.get(ROOM).state == "office"
+
+
+async def test_restart_does_not_wait_for_an_action_sensor(
+    hass: HomeAssistant, entry: MockConfigEntry, clock: Clock
+) -> None:
+    """A computer that is switched off stays unavailable, it must not delay the decision about the room."""
+    sub = next(s for s in entry.subentries.values() if s.unique_id == "office")
+    hass.config_entries.async_update_subentry(entry, sub, data={**sub.data, "actions": ["sensor.office_pc"]})
+    hass.states.async_set("sensor.office_pc", "unavailable")
+    await _restart(hass, entry, "office", kitchen_pir="on")
+    assert hass.states.get(ROOM).state == "kitchen"
 
 
 async def test_away_after_a_restart(

@@ -1,6 +1,7 @@
 """Scenarios of openspec room-tracking, one test each."""
 
 from custom_components.room_trail.engine import (
+    REASON_ACTION,
     REASON_AWAY,
     REASON_CANDIDATE,
     REASON_FIRST,
@@ -37,7 +38,7 @@ def test_door_closed_behind_is_no_step_back():
     assert eng.room == "living" and eng.candidate is None
     eng.motion("hall", "pir", True, 300)
     eng.motion("hall", "pir", False, 310)
-    eng.door("living", True, 360, "door")  # a minute after leaving, closing counts again
+    eng.door("living", True, 380, "door")  # 80 s after leaving, closing counts again
     assert eng.room == "living"
 
 
@@ -78,7 +79,43 @@ def test_echo_block_covers_the_room_two_steps_back():
     eng.motion("office", "radar", True, 130)  # the hall pir is still on from the way in, the radar echoes
     assert eng.room == "bedroom" and eng.candidate is not None and eng.candidate.room == "office"
     eng.motion("office", "radar", False, 135)
-    eng.motion("office", "radar", True, 160)  # 60 s after leaving the office the block is over: a real way back
+    eng.motion("office", "radar", True, 180)  # 80 s after leaving the office the block is over: a real way back
+    assert eng.room == "office"
+
+
+def test_flickering_sensor_behind_does_not_pull_back():
+    """A fan heater keeps setting off the bath sensor after the person left; the hall is still on from the way out."""
+    eng = engine_in("bath")
+    eng.motion("bath", "pir", True, 1)
+    eng.motion("hall", "pir", True, 100)
+    eng.motion("office", "radar", True, 159)
+    eng.motion("bath", "pir", False, 160)
+    eng.motion("bath", "pir", True, 163)
+    assert eng.room == "office" and eng.candidate is not None and eng.candidate.room == "bath"
+    eng.motion("hall", "pir", False, 164)
+    for t in range(170, 800, 20):
+        eng.motion("bath", "pir", False, t)
+        eng.motion("bath", "pir", True, t + 10)
+        eng.tick(t + 15)
+        assert eng.room == "office"
+    eng.motion("hall", "pir", True, 810)  # really walking back
+    eng.motion("bath", "pir", False, 812)
+    eng.motion("bath", "pir", True, 815)
+    assert eng.room == "bath"
+
+
+def test_real_return_within_the_block_waits_for_the_hall():
+    """The price of the block: back after a minute with the hall sensor on all the time looks like an echo."""
+    eng = engine_in("office")
+    eng.motion("hall", "pir", True, 100)
+    eng.motion("bedroom", "pir", True, 110)
+    eng.motion("bedroom", "pir", False, 130)
+    eng.motion("office", "radar", True, 160)
+    assert eng.room == "bedroom" and eng.candidate is not None and eng.candidate.room == "office"
+    eng.motion("hall", "pir", False, 165)
+    eng.motion("hall", "pir", True, 400)
+    eng.motion("office", "radar", False, 401)
+    eng.motion("office", "radar", True, 405)
     assert eng.room == "office"
 
 
@@ -272,7 +309,7 @@ def test_quick_return_through_hall_still_on():
     eng.motion("office", "radar", False, 101)
     eng.motion("bedroom", "pir", True, 110)
     eng.motion("bedroom", "pir", False, 140)
-    eng.motion("office", "radar", True, 150)  # hall pir never went off
+    eng.motion("office", "radar", True, 180)  # hall pir never went off
     assert eng.room == "office" and eng.via == ("hall",)
 
 
@@ -455,3 +492,72 @@ def test_media_room_busy_two_strays_minutes_apart():
     eng.motion("kitchen", "pir", True, 100)  # sees the couch
     eng.motion("bath", "pir", True, 270)  # unrelated, long after
     assert eng.room == "living"
+
+
+def test_action_beats_a_busy_room_without_a_path():
+    """A fan heater keeps the bath sensors busy; using the computer next to the office radar wins."""
+    eng = engine_in("bath")
+    eng.motion("bath", "stuck", True, 1)
+    eng.motion("office", "radar", True, 300)
+    assert eng.room == "bath"
+    eng.action("office", 310)
+    assert eng.room == "office" and eng.reason == REASON_ACTION and eng.candidate is None
+    eng.motion("bath", "pir", True, 320)  # keeps flickering, no path back
+    eng.motion("bath", "pir", False, 330)
+    eng.motion("bath", "pir", True, 340)
+    assert eng.room == "office"
+
+
+def test_action_needs_a_second_sign():
+    """A computer that wakes up on its own moves nobody, not even as a candidate."""
+    eng = engine_in("bedroom")
+    eng.action("office", 100)
+    assert eng.room == "bedroom" and eng.candidate is None
+    eng.motion("office", "radar", True, 110)
+    eng.motion("office", "radar", False, 150)
+    eng.action("office", 160)  # the radar was on, but is not any more
+    assert eng.room == "bedroom"
+    eng.phone("office", "node", True, 300)  # the candidate from 110 is gone, the phone alone moves nobody
+    assert eng.room == "bedroom"
+    eng.action("office", 310)
+    assert eng.room == "office" and eng.reason == REASON_ACTION
+
+
+def test_action_ignores_a_hanging_sensor():
+    eng = engine_in("office")
+    eng.motion("office", "radar", True, 1)
+    eng.motion("hall", "pir", True, 100)
+    eng.action("office", 100 + 1800)  # on alone for 30 min: the radar hangs and agrees with nothing
+    assert eng.room == "hall"
+
+
+def test_action_ends_the_hold_of_a_media_player():
+    eng = engine_in("living")
+    eng.media("living", "tv", True)
+    eng.motion("office", "radar", True, 100)
+    eng.action("office", 105)
+    assert eng.room == "office"
+
+
+def test_action_in_the_own_room_drops_the_candidate():
+    eng = engine_in("office")
+    eng.phone("office", "node", True, 1)
+    eng.motion("kitchen", "pir", True, 100)
+    assert eng.candidate is not None
+    eng.action("office", 110)
+    assert eng.room == "office" and eng.reason == REASON_FIRST and eng.candidate is None
+
+
+def test_action_while_away_or_held_counts_for_nothing():
+    eng = engine_in("office")
+    eng.phone("living", "node", True, 1)
+    eng.home(False, 100)
+    eng.action("living", 230)
+    assert eng.room == "office"  # the next tick clears it, the action did not move it
+    eng.tick(231)
+    assert eng.room is None and eng.reason == REASON_AWAY
+    eng = RoomEngine(HOUSE)
+    eng.restore("office", 0)
+    eng.seen_on("living", "node", 1, True)
+    eng.action("living", 2)
+    assert eng.room == "office"
